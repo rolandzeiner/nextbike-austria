@@ -84,11 +84,8 @@ async def test_websocket_card_version_returns_const(hass: HomeAssistant) -> None
     """The WebSocket command echoes the bundled card version.
 
     Calls the underlying coroutine via ``__wrapped__`` (set by
-    ``functools.wraps`` inside ``websocket_api.async_response``) so we
-    avoid spinning up the http + websocket_api stack in a unit test —
-    that stack registers the ``_run_safe_shutdown_loop`` daemon thread
-    that p-h-c-c's ``verify_cleanup`` fixture treats as a leak on some
-    versions, turning a passing test into a teardown ERROR on CI.
+    ``functools.wraps`` inside ``websocket_api.async_response``), so the
+    test needs no http and websocket_api stack.
     """
     connection = MagicMock()
     msg = {"id": 42, "type": "nextbike_austria/card_version"}
@@ -279,18 +276,12 @@ async def test_setup_uses_no_deprecated_ha_api(
 ) -> None:
     """HA reports deprecated API use to the logger, not via warnings.
 
-    `frame.report_usage` logs through `_LOGGER.warning`
-    (homeassistant/helpers/frame.py:393) and never calls `warnings.warn`,
-    so pytest.ini's `error::DeprecationWarning` cannot see it.
+    `frame.report_usage` logs and never calls `warnings.warn`, so
+    pytest.ini's `error::DeprecationWarning` cannot see it.
 
-    Superseded as a *net* on 2026-08-29 by the `no_deprecated_ha_api`
-    autouse fixture in conftest.py, which makes this assertion after every
-    test and matches both of HA's message shapes — where this one sees only
-    "Detected that custom integration ...", the lenient tier that misses any
-    deprecated call made from a test file. Kept deliberately: it exercises a
-    full entry setup, and a named test states the intent where an autouse
-    fixture is easy to miss. The fixture is the real coverage; this is a
-    readable anchor for it.
+    The `no_deprecated_ha_api` fixture in conftest.py checks this after
+    every test, for both of HA's message shapes; this one names the intent
+    for a full entry setup.
     """
     caplog.set_level(logging.WARNING)
     entry = _make_entry()

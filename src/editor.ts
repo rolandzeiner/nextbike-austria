@@ -148,10 +148,8 @@ export class NextbikeAustriaCardEditor extends LitElement {
       ...(value as Partial<NextbikeAustriaCardConfig>),
       entities: entityList,
     });
-    // CRITICAL: set _config BEFORE fireEvent. Custom editors don't
-    // receive a re-setConfig after config-changed, so a fireEvent-only
-    // path leaves _config stale and the next render reverts the form
-    // to its pre-change value.
+    // Set _config first, so the form keeps the new value without waiting
+    // for HA to call setConfig again.
     this._config = next;
     fireEvent(this, "config-changed", { config: next });
   };

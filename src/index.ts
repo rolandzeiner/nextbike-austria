@@ -1,9 +1,8 @@
+// Imported for its side effect: @customElement registers the card.
 import "./card";
 import { DOMAIN } from "./const";
 import type { HomeAssistant, WindowWithCustomCards } from "./types";
 import { stationSensor } from "./utils";
-
-// Card class registers itself via @customElement. Just import for side effect.
 
 const win = window as unknown as WindowWithCustomCards;
 win.customCards ??= [];

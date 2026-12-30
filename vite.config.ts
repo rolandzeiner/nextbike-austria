@@ -57,8 +57,8 @@ export default defineConfig(({ command, mode }) => {
       // Leave Lit html/css templates alone. Formatting them rewrites the
       // whitespace inside rendered elements, which changes the DOM.
       embeddedLanguageFormatting: "off",
-      // Format the card source only. The bundle is build output; Markdown,
-      // YAML and TOML keep their hand formatting.
+      // The bundle and the snapshots are generated; Markdown, TOML and the
+      // workflows keep their hand formatting.
       ignorePatterns: [
         "custom_components/**",
         "**/*.md",
@@ -95,8 +95,8 @@ export default defineConfig(({ command, mode }) => {
         // expect(value, message) is Vitest API; the rule's default of one
         // argument is Jest's.
         "vitest/valid-expect": ["error", { maxArgs: 2 }],
-        // On by default with the plugin; wants a type on every vi.fn().
-        // About 60 untyped mocks across the portfolio, no bug behind any.
+        // On by default with the plugin; wants a type on every vi.fn(),
+        // which finds no bugs here.
         "vitest/require-mock-type-parameters": "off",
       },
       // typeCheck makes `vp check` report tsc's errors (strict tsconfig

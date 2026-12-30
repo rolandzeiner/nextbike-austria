@@ -35,7 +35,7 @@ jobs:
     # floor. wiener-linien-austria v1.7.1 shipped exactly that and failed to
     # import for every user below 3.14 (that repo's issue #91).
     #
-    # `ruff check` catches this too, now that target-version is pinned to the
+    # `ruff check` catches this too, since target-version is pinned to the
     # floor in pyproject.toml. This job is the independent backstop: it asks
     # the real interpreter, so it also covers syntax no linter rule models.
     # Bump `python-version` only together with the `homeassistant` floor in
@@ -94,8 +94,7 @@ jobs:
       - name: Check formatting (Ruff)
         # Separate from `ruff check`, which never inspects formatting.
         # Without this the formatter drifts silently until someone runs
-        # it, and the catch-up lands as one unreviewable tree-wide diff
-        # (2026-07: ~18 months of drift, 15-28 files per repo).
+        # it, and the catch-up lands as one unreviewable tree-wide diff.
         run: ruff format --check .
       - name: Run mypy (strict)
         run: mypy --strict --ignore-missing-imports custom_components/nextbike_austria
@@ -109,8 +108,7 @@ jobs:
     #
     # No separate guard for a stray backtick inside a Lit css/html template:
     # it ends the template early, and `vp check`'s type-check reports every
-    # shape of that (unknown property, syntax error), which the old regex
-    # guard could not, since it ended each template at the stray backtick.
+    # shape of that (unknown property, syntax error).
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

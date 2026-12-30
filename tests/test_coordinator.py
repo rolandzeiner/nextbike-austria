@@ -276,7 +276,7 @@ async def test_consecutive_failures_apply_exponential_backoff(
 async def test_backoff_holds_the_cap_through_a_very_long_outage(
     hass: HomeAssistant,
 ) -> None:
-    """The 1025th failure in a row used to raise: `2 ** 1024` fits no float."""
+    """Without the clamp the 1025th failure would raise: `2 ** 1024` fits no float."""
     from custom_components.nextbike_austria.const import BACKOFF_CAP_SECONDS
 
     entry = _make_entry({CONF_SCAN_INTERVAL: 60})
@@ -479,7 +479,7 @@ async def test_shared_client_is_memoized_per_system(hass: HomeAssistant) -> None
 
 
 def _seed_vehicle_types(client: SharedSystemClient) -> None:
-    """Seed two known vehicle types via the production refresh path."""
+    """Put two vehicle types straight into the client's cache."""
     client._vehicle_types = {  # type: ignore[assignment]
         "183": {
             "vehicle_type_id": "183",

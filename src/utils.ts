@@ -8,18 +8,16 @@ import type {
   RackLayout,
 } from "./types";
 
-// Fallback set of e-bike vehicle-type ids for users on a Python
-// coordinator that pre-dates the `e_bike_vehicle_type_ids` sensor
-// attribute. Live installs read the set from the sensor; this
-// constant is only the safety net for a Python-old/JS-new bundle pair.
+// Used when the sensor has no `e_bike_vehicle_type_ids`: the vehicle types
+// aren't loaded yet, the system has no e-bikes, or the integration is older
+// than the card.
 const DEFAULT_EBIKE_IDS: ReadonlySet<string> = new Set(["143", "183", "200"]);
 
 /** Resolve the active e-bike vehicle-type id set for a station's
  *  attributes. Prefers the live set surfaced by the Python coordinator
  *  (`e_bike_vehicle_type_ids`, derived from GBFS `propulsion_type` so a
  *  new pedelec id upstream is counted correctly without a card bundle
- *  bump). Falls back to the hardcoded default for the brief
- *  Python-old/JS-new window after an upgrade. */
+ *  bump), else the default set. */
 export function getEbikeIds(attrs: HassEntityAttributes | undefined): ReadonlySet<string> {
   const live = attrs?.e_bike_vehicle_type_ids;
   if (Array.isArray(live) && live.length > 0) {
@@ -200,7 +198,7 @@ export function expandClassicTypes(
 
 export function batteryColor(pct: number | undefined | null): string {
   // Thresholded scale — sharp breakpoints read more clearly than a
-  // continuous gradient at 16x18 px. Matches common battery-level UI.
+  // continuous gradient at slot size. Matches common battery-level UI.
   if (typeof pct !== "number" || !Number.isFinite(pct)) return "#2ecc71";
   if (pct >= 75) return "#2ecc71"; // green
   if (pct >= 50) return "#8bc34a"; // lime-green
@@ -212,11 +210,11 @@ export function relativeTime(
   ts: number | string | undefined | null,
   t: (key: string) => string,
 ): string | null {
-  // Python sensor emits ISO-8601 UTC; YAML configs / older bundles may
-  // still surface raw epoch seconds. Accept both shapes.
+  // The sensor emits ISO-8601 UTC; older versions of the integration sent
+  // epoch seconds. Accept both shapes.
   let tsSeconds: number | null = null;
   if (typeof ts === "number" && Number.isFinite(ts)) {
-    // Numeric inputs are epoch seconds, but guard the legacy/YAML path
+    // Numeric inputs are epoch seconds, but guard them
     // against an accidental epoch-milliseconds value: anything past 1e11
     // is the year 5138 in seconds (impossible) yet only ~1973 in ms, so
     // treat it as ms. Without this an ms value drives `ageSec` hugely
@@ -340,7 +338,7 @@ export function systemLabel(attrs: HassEntityAttributes): string {
 /** Google Maps link for the station, or null without coordinates.
  *  Built from numeric lat/lon so the literal is always https://, but piped
  *  through the same trust-boundary guard as the rental URI so a future
- *  stop-URL attribute can't bypass the allowlist. */
+ *  URL attribute can't bypass the allowlist. */
 export function stationMapUrl(attrs: HassEntityAttributes): string | null {
   if (typeof attrs.latitude !== "number" || typeof attrs.longitude !== "number") {
     return null;
@@ -367,8 +365,6 @@ export function rackInputs(bikes: number, attrs: HassEntityAttributes): RackInpu
     batteryList: arrayOr(attrs.e_bike_battery_list, null),
     vehicleTypesAvailable: arrayOr(attrs.vehicle_types_available, []),
     vehicleTypeNames: names && typeof names === "object" ? names : {},
-    // Live e-bike id set surfaced by the Python coordinator (with a small
-    // fallback for old coordinators).
     ebikeIds: getEbikeIds(attrs),
     // Reserved and out-of-service bikes are excluded from
     // `num_bikes_available`, so they fill docks of their own. Like the

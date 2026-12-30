@@ -1,7 +1,6 @@
 """Tests for the JSModuleRegistration helper.
 
-Mirrors the linz-linien-austria test_card_registration.py shape — the
-storage-vs-yaml duck-typing path, the read of the stored list, and the
+The storage-vs-yaml duck-typing path, the read of the stored list, and the
 async_unregister teardown.
 """
 

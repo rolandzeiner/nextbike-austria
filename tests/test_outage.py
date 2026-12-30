@@ -54,8 +54,8 @@ async def _real_http_layer(
 ) -> AsyncGenerator[None]:
     """Opt out of conftest's session tripwire, into aiohttp's mocker.
 
-    Mocked at the HTTP layer, below the feed point, so every test here goes
-    through `_fetch_json`'s own status and body handling, as an outage would.
+    Mocked at the HTTP layer, so `api.fetch_feed`'s own status and body
+    handling runs too, as it would in an outage.
     """
     session = aioclient_mock.create_session(hass.loop)
     with patch(
@@ -391,8 +391,8 @@ async def test_entries_in_setup_retry_raise_and_clear_the_issue(
 ) -> None:
     """An upstream outage, end to end through real config-entry setups.
 
-    The shape of the 2026-10-21 Wiener Linien incident: the feed answers 503
-    for as long as it lasts, so every entry sits in setup retry and no
+    The feed answers 503 for as long as the outage lasts, and HA was
+    restarted meanwhile, so every entry sits in setup retry and no
     coordinator timer runs. The setup attempts themselves have to feed the
     clock, or the issue never appears in exactly the case it was built for.
     Pinned here because nobody can stage a real outage to check.

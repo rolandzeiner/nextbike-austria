@@ -665,7 +665,7 @@ describe("tab layout", () => {
   });
 });
 
-// --- rendered markup --------------------------------------------------------------
+// --- accessibility --------------------------------------------------------
 
 describe("accessibility", () => {
   it("names the tab strip", async () => {
@@ -751,6 +751,8 @@ describe("legend", () => {
     expect(keys(el)).toContain("Bike");
   });
 });
+
+// --- rendered markup ------------------------------------------------------
 
 describe("rendered markup", () => {
   it("a full station stacked above an overflowing one", async () => {

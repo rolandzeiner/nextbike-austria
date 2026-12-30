@@ -24,7 +24,7 @@ _MANIFEST = (
 )
 _SRC_CONST_TS = Path(__file__).resolve().parent.parent / "src" / "const.ts"
 # `\b` on both sides excludes accidental matches inside other identifiers
-# (e.g. RETRO_CARD_VERSION) — `_` is a word character so the literal
+# (e.g. a prefixed name) — `_` is a word character so the literal
 # CARD_VERSION token stays unambiguous.
 _RX = re.compile(r'\bCARD_VERSION\b\s*=\s*"([^"]+)"')
 

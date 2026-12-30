@@ -98,8 +98,6 @@ export class NextbikeAustriaCard extends LitElement {
     // Drop the per-render memo BEFORE Lit calls render() so each cycle
     // recomputes `_resolveEntities()` exactly once and shares the result
     // between this hook and render; shouldUpdate bypasses the memo.
-    // Without this, `findNextbikeEntities` walks `hass.states` 3× per
-    // render.
     this._resolvedEntitiesMemo = null;
     // Bounds-fix the active tab BEFORE render() runs. Mutating @state
     // inside render() schedules a redundant Lit cycle and triggers
@@ -153,7 +151,7 @@ export class NextbikeAustriaCard extends LitElement {
   public getCardSize(): number {
     // Size from the resolved station list — entities filtered to those
     // that actually exist, plus the single-station auto-detect fallback
-    // — so the masonry height contract matches what render() paints.
+    // — so the masonry height matches what the stacked layout paints.
     // Before the first hass arrives, fall back to the configured count.
     const n = this.hass ? this._resolveEntities().length || 1 : this._config.entities.length || 1;
     return Math.min(12, 3 + n * 3);
@@ -234,8 +232,7 @@ export class NextbikeAustriaCard extends LitElement {
       "Data: nextbike GmbH, CC0-1.0";
 
     // Tabs live outside `.wrap` so they're flush with ha-card's edges
-    // and sit at the very top — matches the tankstellen card's layout
-    // without negative-margin hacks on `.tabs`.
+    // and sit at the very top, without negative margins on `.tabs`.
     let content: TemplateResult | TemplateResult[];
     if (!stations.length) {
       content = this._renderEmpty();

@@ -6,14 +6,16 @@ https://community.home-assistant.io/t/developer-guide-embedded-lovelace-card-in-
 Storage-vs-yaml detection — the LovelaceData field name varies across
 HA versions:
 
-  * HA ≤ 2026.1: ``LovelaceData.mode: str``
+  * HA 2025.2 to 2026.1: ``LovelaceData.mode: str``
     https://github.com/home-assistant/core/blob/2026.1.0/homeassistant/components/lovelace/__init__.py
   * HA ≥ 2026.2: ``LovelaceData.resource_mode: str``
     https://github.com/home-assistant/core/blob/2026.2.0/homeassistant/components/lovelace/__init__.py
 
 ``_is_storage_mode`` reads whichever attribute is present, preferring
 ``resource_mode`` when both happen to be defined — duck-typed by design
-so we don't have to track every micro-rename across HA versions.
+so we don't have to track every micro-rename across HA versions. Before
+2025.2 the data is a plain dict, which it doesn't read: the card is not
+registered there and needs a dashboard resource added by hand.
 ``resources`` itself is a
 ``ResourceYAMLCollection | ResourceStorageCollection`` union; the
 type-only import + ``cast`` below narrow it for the storage-only
@@ -37,7 +39,7 @@ from homeassistant.util.hass_dict import HassKey
 from .const import CARD_FILENAME, CARD_URL, CARD_VERSION
 
 # Typed access to LovelaceData via the public HassKey HA exposes since
-# 2025.2. The string fallback covers HA versions that pre-date the key.
+# 2025.2. Without the fallback the import would fail on older versions.
 try:
     # Compound ignore covers both:
     #   - attr-defined: HA versions before LOVELACE_DATA shipped
@@ -105,7 +107,7 @@ class JSModuleRegistration:
         """Read the LovelaceData storage-vs-yaml field.
 
         The field was renamed across HA versions:
-          - HA ≤ 2026.1: ``mode``
+          - HA 2025.2 to 2026.1: ``mode``
           - HA ≥ 2026.2: ``resource_mode``
         Whichever is present, we read it; the other won't exist on
         that HA version. See the module docstring for source links.
