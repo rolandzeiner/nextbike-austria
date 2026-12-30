@@ -138,6 +138,9 @@ export class NextbikeAustriaCard extends LitElement {
     // A language switch changes no entity state; without this the card keeps
     // the old language until its sensor next updates.
     if (oldHass.language !== this.hass.language) return true;
+    // The entity registry can load after the first render, and it says which
+    // sensor stands for a station.
+    if (oldHass.entities !== this.hass.entities) return true;
     // memoize=false: this pre-cycle call must neither read nor seed the
     // render-scoped memo. shouldUpdate can return false (no willUpdate,
     // no memo-clear), so a value seeded here would outlive its cycle.

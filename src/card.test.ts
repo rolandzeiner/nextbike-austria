@@ -363,6 +363,14 @@ describe("station resolution", () => {
     expect(root(el).querySelector("ha-alert")).toBeNull();
   });
 
+  it("finds the station as soon as the entity registry has loaded", async () => {
+    const h = hass({ "sensor.nb_a": ["3", FULL], "sensor.nb_a_docks": ["7", { capacity: 10 }] });
+    const el = await mount({ entities: ["sensor.nb_a_docks"] }, h);
+    el.hass = { ...h, entities: { "sensor.nb_a": bikes, "sensor.nb_a_docks": docks } };
+    await el.updateComplete;
+    expect(root(el).querySelector(".metric-num")?.textContent).toBe("3");
+  });
+
   it("names each picked station whose entity is gone", async () => {
     const el = await mount(
       { entities: ["sensor.nb_a", "sensor.gone", "sensor.gone_too"] },
