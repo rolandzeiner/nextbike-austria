@@ -57,9 +57,11 @@ export interface HomeAssistant {
   // (`nextbike_austria`) entities, and by `findNextbikeEntities` to
   // discover station sensors while they are unavailable, where
   // `translation_key` tells the bikes sensor from its docks and e-bikes
-  // siblings. custom-card-helpers' HomeAssistant already carries this;
-  // the card's slim local type mirrors just the fields we read.
-  entities?: Record<string, { platform?: string; translation_key?: string } | undefined>;
+  // siblings, and `device_id` which station each belongs to.
+  entities?: Record<
+    string,
+    { platform?: string; translation_key?: string; device_id?: string } | undefined
+  >;
   language?: string;
   // HA core ships translations for common field names ("entities",
   // "name", "icon", etc.) — the editor's _computeLabel chain queries

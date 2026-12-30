@@ -14,6 +14,7 @@ import {
   countOf,
   expandClassicTypes,
   findNextbikeEntities,
+  stationSensor,
   firstEbikeTypeName,
   getEbikeIds,
   normaliseConfig,
@@ -138,6 +139,44 @@ describe("findNextbikeEntities — registry discovery", () => {
       },
     } as unknown as HomeAssistant;
     expect(findNextbikeEntities(hass)).toEqual(["sensor.hbf_bikes"]);
+  });
+});
+
+describe("stationSensor", () => {
+  const ours = (translation_key: string, device_id?: string) => ({
+    platform: "nextbike_austria",
+    translation_key,
+    device_id,
+  });
+  const hass = {
+    states: {},
+    entities: {
+      "sensor.oper_bikes": ours("bikes_available", "oper"),
+      "sensor.hbf_docks": ours("docks_available", "hbf"),
+      "sensor.hbf_ebikes": ours("ebikes_available", "hbf"),
+      "sensor.hbf_bikes": ours("bikes_available", "hbf"),
+      "sensor.lone_docks": ours("docks_available", "lone"),
+      "sensor.no_device": ours("docks_available"),
+      "sensor.other": { platform: "other", translation_key: "docks_available", device_id: "hbf" },
+    },
+  } as unknown as HomeAssistant;
+
+  it.each([
+    ["sensor.hbf_docks", "sensor.hbf_bikes"],
+    ["sensor.hbf_ebikes", "sensor.hbf_bikes"],
+    ["sensor.hbf_bikes", "sensor.hbf_bikes"],
+    // Nothing better to offer, so the entity stays what it is.
+    ["sensor.lone_docks", "sensor.lone_docks"],
+    ["sensor.no_device", "sensor.no_device"],
+    ["sensor.other", "sensor.other"],
+    ["sensor.unknown", "sensor.unknown"],
+  ])("resolves %s to %s", (entity, expected) => {
+    expect(stationSensor(hass, entity)).toBe(expected);
+  });
+
+  it("leaves the entity alone without a registry", () => {
+    expect(stationSensor(undefined, "sensor.x")).toBe("sensor.x");
+    expect(stationSensor({ states: {} }, "sensor.x")).toBe("sensor.x");
   });
 });
 

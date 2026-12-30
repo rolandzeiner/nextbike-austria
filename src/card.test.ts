@@ -117,6 +117,10 @@ const MINIMAL: HassEntityAttributes = {
   rental_uri: "javascript:alert(1)",
 };
 
+/** Two of a station's three sensors, as the entity registry lists them. */
+const bikes = { platform: "nextbike_austria", translation_key: "bikes_available", device_id: "a" };
+const docks = { ...bikes, translation_key: "docks_available" };
+
 function hass(states: Record<string, [string, HassEntityAttributes]>): HomeAssistant {
   return {
     language: "en",
@@ -178,11 +182,15 @@ describe("custom element registration", () => {
     const h = {
       states: {},
       entities: {
-        "sensor.nb": { platform: "nextbike_austria" },
+        "sensor.nb": bikes,
+        "sensor.nb_docks": docks,
         "sensor.other": { platform: "other" },
       },
     } as HomeAssistant;
     expect(entry.getEntitySuggestion?.(h, "sensor.nb")).toEqual({
+      config: { type: "custom:nextbike-austria-card", entities: [{ entity: "sensor.nb" }] },
+    });
+    expect(entry.getEntitySuggestion?.(h, "sensor.nb_docks")).toEqual({
       config: { type: "custom:nextbike-austria-card", entities: [{ entity: "sensor.nb" }] },
     });
     expect(entry.getEntitySuggestion?.(h, "sensor.other")).toBeNull();
@@ -284,6 +292,16 @@ describe("editor", () => {
     return editor;
   };
 
+  it("offers each station once, by its bikes sensor", async () => {
+    const h = hass({ "sensor.nb_a": ["3", FULL], "sensor.nb_a_docks": ["7", { capacity: 10 }] });
+    h.entities = { "sensor.nb_a": bikes, "sensor.nb_a_docks": docks };
+    const editor = await mountEditor(["sensor.nb_a"], h);
+    const form = editor.shadowRoot!.querySelector("ha-form") as unknown as {
+      schema: { name: string; selector?: { entity?: { include_entities?: string[] } } }[];
+    };
+    expect(form.schema[0]!.selector!.entity!.include_entities).toEqual(["sensor.nb_a"]);
+  });
+
   it("names each picked sensor that no longer exists (WCAG 3.3.1)", async () => {
     const editor = await mountEditor(
       ["sensor.nb_a", "sensor.gone"],
@@ -320,6 +338,17 @@ describe("station resolution", () => {
       hass({ "sensor.nb_a": ["4", { ...FULL, system_id: "nextbike_wr" }] }),
     );
     expect(root(el).querySelector(".title")?.textContent?.trim()).toBe("Hauptbahnhof");
+  });
+
+  it("draws the station when its docks sensor is picked, and draws it once", async () => {
+    const h = hass({
+      "sensor.nb_a": ["3", FULL],
+      "sensor.nb_a_docks": ["7", { capacity: 10 }],
+    });
+    h.entities = { "sensor.nb_a": bikes, "sensor.nb_a_docks": docks };
+    const el = await mount({ entities: ["sensor.nb_a_docks", "sensor.nb_a"] }, h);
+    expect([...root(el).querySelectorAll(".metric-num")].map((n) => n.textContent)).toEqual(["3"]);
+    expect(root(el).querySelector("ha-alert")).toBeNull();
   });
 
   it("names each picked station whose entity is gone", async () => {
@@ -570,9 +599,11 @@ describe("tab layout", () => {
 
   it("switches panels on click", async () => {
     const el = await mountTabs();
+    const intoView = vi.spyOn(tabs(el)[2]!, "scrollIntoView");
     tabs(el)[2]!.click();
     await el.updateComplete;
     expect(selected(el)).toBe(2);
+    expect(intoView).toHaveBeenCalledOnce();
     expect(root(el).querySelector("section.station")?.id).toBe("nbpanel-2");
   });
 

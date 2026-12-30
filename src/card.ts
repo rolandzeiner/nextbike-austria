@@ -34,6 +34,7 @@ import {
   rackInputs,
   rackLayout,
   stationMapUrl,
+  stationSensor,
   stripeEdge,
   systemAccent,
   systemLabel,
@@ -200,9 +201,10 @@ export class NextbikeAustriaCard extends LitElement {
     if (useMemo && this._resolvedEntitiesMemo !== null) {
       return this._resolvedEntitiesMemo;
     }
-    const picked = Array.isArray(this._config?.entities)
-      ? this._config.entities.filter((s) => hass?.states[s.entity])
-      : [];
+    // A picked docks or e-bikes sensor stands for its station.
+    const picked = [...new Set(this._config.entities.map((s) => stationSensor(hass, s.entity)))]
+      .filter((entity) => hass?.states[entity])
+      .map((entity) => ({ entity }));
     let result: NextbikeStationEntry[];
     if (picked.length) {
       result = picked;
@@ -304,7 +306,7 @@ export class NextbikeAustriaCard extends LitElement {
               class="tab ${selected ? "active" : ""}"
               aria-selected=${selected ? "true" : "false"}
               tabindex=${selected ? "0" : "-1"}
-              @click=${() => this._setActiveTab(i)}
+              @click=${(ev: MouseEvent) => this._onTabClick(ev, i)}
               @keydown=${(ev: KeyboardEvent) => this._onTabKeydown(ev, i, stations.length)}
             >
               ${isStationName ? html`<span lang="de">${label}</span>` : label}
@@ -319,6 +321,18 @@ export class NextbikeAustriaCard extends LitElement {
     if (Number.isFinite(i) && i !== this._activeTab) {
       this._activeTab = i;
     }
+  }
+
+  private _onTabClick(ev: MouseEvent, i: number): void {
+    this._setActiveTab(i);
+    this._showTab(ev.currentTarget as HTMLElement);
+  }
+
+  // Centred, so the next name comes into view as well: without a visible
+  // scrollbar, clicking through is how a mouse gets along the strip. For the
+  // keyboard, focus alone leaves a tab as wide as the strip half outside.
+  private _showTab(tab: HTMLElement): void {
+    tab.scrollIntoView({ block: "nearest", inline: "center" });
   }
 
   private _onTabKeydown(ev: KeyboardEvent, index: number, count: number): void {
@@ -343,7 +357,10 @@ export class NextbikeAustriaCard extends LitElement {
     this._setActiveTab(next);
     void this.updateComplete.then(() => {
       const tabs = this.shadowRoot?.querySelectorAll<HTMLButtonElement>('.tabs [role="tab"]');
-      tabs?.[next]?.focus();
+      const tab = tabs?.[next];
+      if (!tab) return;
+      tab.focus();
+      this._showTab(tab);
     });
   }
 

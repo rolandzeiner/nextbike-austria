@@ -1,4 +1,4 @@
-import { SYSTEM_ACCENT } from "./const";
+import { DOMAIN, SYSTEM_ACCENT } from "./const";
 import type {
   HassEntityAttributes,
   HomeAssistant,
@@ -59,7 +59,7 @@ export function findNextbikeEntities(hass: HomeAssistant | undefined): string[] 
   return Object.keys(hass.states).filter((eid) => {
     if (!eid.startsWith("sensor.")) return false;
     const entry = hass.entities?.[eid];
-    if (entry?.platform === "nextbike_austria") {
+    if (entry?.platform === DOMAIN) {
       return entry.translation_key === STATION_TRANSLATION_KEY;
     }
     const st = hass.states[eid];
@@ -74,6 +74,24 @@ export function findNextbikeEntities(hass: HomeAssistant | undefined): string[] 
       a.attribution.startsWith("Data: nextbike")
     );
   });
+}
+
+/** The bikes sensor of the station `entityId` belongs to. The docks and
+ *  e-bikes sensors carry counts of their own and no station details, so
+ *  drawn as they are they would show free docks as bikes. An entity that
+ *  isn't one of a station's three sensors is returned as it is. */
+export function stationSensor(hass: HomeAssistant | undefined, entityId: string): string {
+  const registry = hass?.entities ?? {};
+  const own = registry[entityId];
+  if (own?.platform !== DOMAIN || !own.device_id) return entityId;
+  if (own.translation_key === STATION_TRANSLATION_KEY) return entityId;
+  const bikes = Object.entries(registry).find(
+    ([, e]) =>
+      e?.platform === DOMAIN &&
+      e.device_id === own.device_id &&
+      e.translation_key === STATION_TRANSLATION_KEY,
+  );
+  return bikes?.[0] ?? entityId;
 }
 
 function normaliseStationEntry(raw: unknown): NextbikeStationEntry | null {

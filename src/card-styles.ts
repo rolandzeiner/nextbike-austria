@@ -116,6 +116,9 @@ export const cardStyles: CSSResultGroup = css`
     gap: var(--nb-row-gap);
     min-block-size: 0;
     overflow-y: auto;
+    /* Room for a focus ring (2px at a 2px offset, 3px on the rent button)
+       when Tab brings a link in from beyond the edge. */
+    scroll-padding-block: 6px;
   }
 
   /* ── Tabs ───────────────────────────────────────────────────────── */
@@ -135,9 +138,11 @@ export const cardStyles: CSSResultGroup = css`
   .tab {
     /* Fixed 44px height — meets the WCAG 2.5.5 (AAA) target size. Active
        indicator is a 2px box-shadow so the text stays vertically
-       centred whether or not the tab is active. */
-    flex: 1;
-    min-width: 0;
+       centred whether or not the tab is active. A tab keeps the width of
+       its station name and the strip scrolls; only a name wider than the
+       whole strip is shortened. */
+    flex: 1 0 auto;
+    max-inline-size: 100%;
     height: 44px;
     padding: 0 14px;
     background: none;
@@ -147,9 +152,6 @@ export const cardStyles: CSSResultGroup = css`
     font-size: 0.85rem;
     font-weight: 500;
     cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
     text-align: center;
     white-space: nowrap;
     overflow: hidden;
@@ -430,6 +432,9 @@ export const cardStyles: CSSResultGroup = css`
     --mdc-icon-size: 11px;
   }
   .rack-note {
+    /* Holds the hidden text below. Placed against the card instead, it
+       would stay put while .wrap scrolls and stretch the card. */
+    position: relative;
     font-size: 0.7rem;
     line-height: var(--nb-slot-height);
     color: var(--secondary-text-color);

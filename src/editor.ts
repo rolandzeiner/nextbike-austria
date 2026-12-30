@@ -9,7 +9,7 @@ import type {
 } from "./types";
 import { editorStyles } from "./editor-styles";
 import { et } from "./localize/localize";
-import { normaliseConfig } from "./utils";
+import { findNextbikeEntities, normaliseConfig } from "./utils";
 
 /** `bubbles: true` + `composed: true` are required so the event
  *  crosses our shadow boundary and reaches the dashboard's
@@ -47,8 +47,8 @@ export class NextbikeAustriaCardEditor extends LitElement {
   private _schema(): ReadonlyArray<HaFormSchema> {
     return [
       {
-        // Filter to nextbike-austria sensors only — picking an
-        // unrelated `sensor.*` would render an empty card.
+        // Offer each station once, by the sensor the card draws, and not
+        // its docks and e-bikes sensors.
         // `multiple: true` is what enables station picking. Output
         // is a flat string[] which we translate to the storage
         // `Array<{entity}>` shape in _onFormChanged.
@@ -57,7 +57,7 @@ export class NextbikeAustriaCardEditor extends LitElement {
         selector: {
           entity: {
             multiple: true,
-            filter: { domain: "sensor", integration: "nextbike_austria" },
+            include_entities: findNextbikeEntities(this.hass),
           },
         },
       },
