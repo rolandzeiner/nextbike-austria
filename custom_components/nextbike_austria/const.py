@@ -63,8 +63,8 @@ USER_AGENT: Final = (
 # manifest is the single source of truth. ``src/const.ts`` carries the
 # same string as the bundle's compile-time constant; a manifest-only
 # bump that forgets the TS side trips ``tests/test_card_version.py``.
-# The drift it guards against would otherwise put HA into a reload-
-# banner loop (banner → reload → same JS → banner).
+# With the bundle's string behind, the card's version banner asks every
+# user to reload and stays after they did.
 CARD_VERSION: Final = INTEGRATION_VERSION
 CARD_URL: Final = "/nextbike_austria/nextbike-austria-card.js"
 CARD_FILENAME: Final = "nextbike-austria-card.js"

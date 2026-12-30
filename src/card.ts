@@ -8,9 +8,8 @@ import {
 } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 
-import { CARD_VERSION } from "./const";
+import { CARD_VERSION, DOMAIN } from "./const";
 import { t } from "./localize/localize";
-import { checkCardVersionWS, renderVersionBanner } from "./shared-render";
 import { cardStyles } from "./card-styles";
 import type {
   BatteryEntry,
@@ -39,6 +38,7 @@ import {
   systemAccent,
   systemLabel,
 } from "./utils";
+import { versionBanner } from "./version-banner";
 
 // Eagerly register the editor. The bundle is one file (codeSplitting:
 // false), so the editor code is in it anyway — registering here guarantees
@@ -54,8 +54,8 @@ export class NextbikeAustriaCard extends LitElement {
    *  the add-card picker. Reflected so card-styles.ts can fill only a cell.
    *  Not the `layout` config key, which picks stacked or tabbed stations. */
   @property({ reflect: true }) public layout?: string;
-  /** Set by HA on the edit-card dialog's live preview. The version banner
-   *  stays out of it: its Reload would throw away the unsaved edit. */
+  /** Set by HA on the edit-card dialog's live preview; the version banner
+   *  reads it and stays out. */
   @property({ type: Boolean }) public preview = false;
 
   @state() private _config: NextbikeAustriaCardConfig = {
@@ -63,10 +63,8 @@ export class NextbikeAustriaCard extends LitElement {
     entities: [],
   };
   @state() private _activeTab = 0;
-  @state() private _versionMismatch: string | null = null;
 
   private _tickTimer: ReturnType<typeof setInterval> | null = null;
-  private _versionChecked = false;
 
   public setConfig(config: Partial<NextbikeAustriaCardConfig> | null | undefined): void {
     if (config === null || typeof config !== "object" || Array.isArray(config)) {
@@ -102,10 +100,6 @@ export class NextbikeAustriaCard extends LitElement {
     // Without this, `findNextbikeEntities` walks `hass.states` 3× per
     // render.
     this._resolvedEntitiesMemo = null;
-    if (changed.has("hass") && this.hass && !this._versionChecked) {
-      this._versionChecked = true;
-      void this._checkCardVersion();
-    }
     // Bounds-fix the active tab BEFORE render() runs. Mutating @state
     // inside render() schedules a redundant Lit cycle and triggers
     // dev-mode warnings.
@@ -129,12 +123,7 @@ export class NextbikeAustriaCard extends LitElement {
     if (!this._config) return false;
     // The minute tick: requestUpdate() without a property names no change.
     if (changed.size === 0) return true;
-    if (
-      changed.has("_config") ||
-      changed.has("_activeTab") ||
-      changed.has("_versionMismatch") ||
-      changed.has("preview")
-    ) {
+    if (changed.has("_config") || changed.has("_activeTab") || changed.has("preview")) {
       return true;
     }
     // Lit reflects attributes inside update(), so returning false here in
@@ -190,14 +179,6 @@ export class NextbikeAustriaCard extends LitElement {
     const entities = findNextbikeEntities(hass);
     const first = entities[0];
     return { entities: first ? [{ entity: first }] : [] };
-  }
-
-  private async _checkCardVersion(): Promise<void> {
-    this._versionMismatch = await checkCardVersionWS(
-      this.hass,
-      "nextbike_austria/card_version",
-      CARD_VERSION,
-    );
   }
 
   private _t(key: string): string {
@@ -264,9 +245,14 @@ export class NextbikeAustriaCard extends LitElement {
 
     return html`
       <ha-card>
+        ${versionBanner(this.hass, {
+          domain: DOMAIN,
+          version: CARD_VERSION,
+          name: "Nextbike Austria",
+          preview: this.preview,
+        })}
         ${useTabs ? this._renderTabs(stations) : nothing}
         <div class="wrap">
-          ${renderVersionBanner(this.preview ? null : this._versionMismatch, (k) => this._t(k))}
           ${this._renderMissing()}
           ${content}
           ${this._config.hide_attribution ? nothing : html`<div class="attr">${attribution}</div>`}

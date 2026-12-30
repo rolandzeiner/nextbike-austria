@@ -118,33 +118,6 @@ export const cardStyles: CSSResultGroup = css`
     overflow-y: auto;
   }
 
-  /* ── Banner ─────────────────────────────────────────────────────── */
-  .banner {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    background: var(--nb-warning);
-    /* Black, not white: white on warning orange is 2:1 (WCAG 1.4.3). */
-    color: #000;
-    padding: 10px 14px;
-    margin: calc(var(--nb-pad-y) * -1) calc(var(--nb-pad-x) * -1) 0;
-    border-radius: 0;
-    font-size: 0.8125rem;
-    font-weight: 500;
-  }
-  .banner button {
-    background: #fff;
-    color: #000;
-    border: none;
-    border-radius: 999px;
-    padding: 6px 14px;
-    font-weight: 600;
-    font-size: 0.75rem;
-    cursor: pointer;
-    min-height: 32px;
-  }
-
   /* ── Tabs ───────────────────────────────────────────────────────── */
   .tabs {
     /* .tabs is a direct child of ha-card (NOT inside .wrap), so it sits

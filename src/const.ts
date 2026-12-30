@@ -1,7 +1,9 @@
-// Must match CARD_VERSION in custom_components/nextbike_austria/const.py
-// byte-for-byte — drift causes an infinite reload-banner loop.
-// Python's CARD_VERSION is aliased to INTEGRATION_VERSION (read from
-// manifest.json), so a manifest bump is what to mirror here.
+/** The integration's domain (`manifest.json`). */
+export const DOMAIN = "nextbike_austria";
+
+// Must match `version` in custom_components/nextbike_austria/manifest.json
+// byte for byte: the version banner compares the two, and with this one
+// behind it shows after every update and Reload can't clear it.
 export const CARD_VERSION = "1.5.1";
 
 // System-specific brand tints for the header accent. Pulled from each

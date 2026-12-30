@@ -150,10 +150,8 @@ jobs:
         # tests/test_card_version.py compares manifest.json against
         # src/const.ts, i.e. source vs source, never the built artefact.
         #
-        # Shipping it stale is the infinite-reload-banner bug: the card's
-        # WebSocket version check sees the bundle's old CARD_VERSION,
-        # shows the reload banner, the reload re-serves the same stale JS,
-        # and the banner comes straight back — for every HACS user.
+        # A stale bundle carries the old CARD_VERSION, so every HACS user
+        # gets a reload banner that reloading can't clear.
         run: |
           if ! git diff --exit-code -- custom_components/nextbike_austria/www/; then
             echo "::error::Committed card bundle differs from a fresh build."
