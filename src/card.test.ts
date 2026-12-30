@@ -190,7 +190,7 @@ describe("custom element registration", () => {
     expect(entry.getEntitySuggestion?.(h, "light.nb")).toBeNull();
   });
 
-  const reactive = ["hass", "_config", "_activeTab", "_versionMismatch", "_tickKey", "preview"];
+  const reactive = ["hass", "_config", "_activeTab", "_versionMismatch", "preview"];
 
   it("keeps Lit's reactive properties through decorator lowering", () => {
     const ctor = customElements.get("nextbike-austria-card") as unknown as {
@@ -475,6 +475,18 @@ describe("re-render gate", () => {
     el.layout = "grid";
     await el.updateComplete;
     expect(el.getAttribute("layout")).toBe("grid");
+  });
+
+  it("keeps the age label current between polls, until the card is removed", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"], now: NOW });
+    const el = await mount({ entities: ["sensor.nb_a"] }, hass({ "sensor.nb_a": ["3", FULL] }));
+    const label = () => root(el).querySelector(".timestamp")?.textContent?.trim();
+    expect(label()).toMatch(/^updated 5\smin ago$/);
+    vi.advanceTimersByTime(60_000);
+    await el.updateComplete;
+    expect(label()).toMatch(/^updated 6\smin ago$/);
+    el.remove();
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("re-renders when the config changes", async () => {

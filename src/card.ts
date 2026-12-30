@@ -64,7 +64,6 @@ export class NextbikeAustriaCard extends LitElement {
   };
   @state() private _activeTab = 0;
   @state() private _versionMismatch: string | null = null;
-  @state() private _tickKey = 0;
 
   private _tickTimer: ReturnType<typeof setInterval> | null = null;
   private _versionChecked = false;
@@ -79,15 +78,12 @@ export class NextbikeAustriaCard extends LitElement {
   public override connectedCallback(): void {
     super.connectedCallback();
     // Tick once a minute so the "updated N min ago" label stays honest
-    // between coordinator polls. Bumping _tickKey is enough to trigger
-    // a re-render via shouldUpdate. This is a data refresh, not a
-    // visual animation, so WCAG 2.3.3 prefers-reduced-motion does not
-    // apply — the relative-time label must stay accurate regardless of
-    // the user's motion preference.
+    // between coordinator polls. This is a data refresh, not a visual
+    // animation, so WCAG 2.3.3 prefers-reduced-motion does not apply —
+    // the relative-time label must stay accurate regardless of the
+    // user's motion preference.
     if (!this._tickTimer) {
-      this._tickTimer = setInterval(() => {
-        this._tickKey++;
-      }, 60_000);
+      this._tickTimer = setInterval(() => this.requestUpdate(), 60_000);
     }
   }
 
@@ -131,11 +127,12 @@ export class NextbikeAustriaCard extends LitElement {
   // user's HA install. We only care when the entities we render moved.
   protected override shouldUpdate(changed: PropertyValues): boolean {
     if (!this._config) return false;
+    // The minute tick: requestUpdate() without a property names no change.
+    if (changed.size === 0) return true;
     if (
       changed.has("_config") ||
       changed.has("_activeTab") ||
       changed.has("_versionMismatch") ||
-      changed.has("_tickKey") ||
       changed.has("preview")
     ) {
       return true;
