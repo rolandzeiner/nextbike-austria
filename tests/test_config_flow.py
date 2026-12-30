@@ -440,7 +440,7 @@ def test_match_stations_prefix_beats_substring() -> None:
     from custom_components.nextbike_austria.config_flow import _match_stations
 
     stations = [
-        {"station_id": "1", "name": "OperNring"},  # substring match
+        {"station_id": "1", "name": "Alte Staatsoper"},  # substring match
         {"station_id": "2", "name": "Oper / Karlsplatz"},  # prefix match
         {"station_id": "3", "name": ""},  # skipped (empty name)
     ]
