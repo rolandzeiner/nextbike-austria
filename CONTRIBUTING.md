@@ -128,7 +128,7 @@ Two of these are easy to skip and expensive to skip:
 - The autouse `no_deprecated_ha_api` fixture fails any test that trips Home Assistant's deprecation channel, in both of HA's message shapes. A test that exercises a deprecated API on purpose takes `@pytest.mark.allow_deprecated_ha_api`; don't weaken the fixture.
 - Unknown markers fail the run (`strict_markers`), a hung fixture fails after 15 s, and a `DeprecationWarning` reached through our own code is an error (`pytest.ini` says which libraries are exempt and how to add one).
 
-**Card.** The suites sit beside the sources as `src/**/*.test.ts` and import from `vite-plus/test`, not `vitest`. `utils.test.ts` runs in plain Node and covers the pure helpers: the e-bike id set, the `https:` link guard, entity auto-detection, config defaults, the e-bike and classic-bike counts, battery colours, the footer's relative time, station names, attribute coercion and the operator-colour contrast. Anything that needs a DOM opts in with a `@vitest-environment happy-dom` line in the file's leading comment: `card.test.ts` mounts the card and the editor (registration and the decorator check, the card API, station resolution, the unreachable-upstream state, the re-render gate, the version banner, the tab layout, accessibility, the rack colours and legend, the rendered markup); `version-banner.test.ts` covers the version banner, shared with the sibling cards. Four suites guard CSS text, since Node does no layout: `grid-cell.test.ts` the gated grid-cell rules, `density-tiers.test.ts` that the container-query tiers reach the rack, `forced-colors.test.ts` the high-contrast slot colours, `color-scheme.test.ts` that the card inherits Home Assistant's colour scheme. `toolchain.test.ts` pins the `vite` override named in *Card toolchain*.
+**Card.** The suites sit beside the sources as `src/**/*.test.ts` and import from `vite-plus/test`, not `vitest`. `utils.test.ts` runs in plain Node and covers the pure helpers: the e-bike id set, the `https:` link guard, entity auto-detection, config defaults, the e-bike and classic-bike counts, battery colours, the footer's relative time, station names, which sensor stands for a station, attribute coercion and the operator-colour contrast. Anything that needs a DOM opts in with a `@vitest-environment happy-dom` line in the file's leading comment: `card.test.ts` mounts the card and the editor (registration and the decorator check, the card API, station resolution, the unreachable-upstream state, the re-render gate, the version banner, the tab layout, accessibility, the rack colours and legend, the rendered markup); `version-banner.test.ts` covers the version banner, shared with the sibling cards. Four suites guard CSS text, since Node does no layout: `grid-cell.test.ts` the gated grid-cell rules, `density-tiers.test.ts` that the container-query tiers reach the rack, `forced-colors.test.ts` the high-contrast slot colours, `color-scheme.test.ts` that the card inherits Home Assistant's colour scheme. `toolchain.test.ts` pins the `vite` override named in *Card toolchain*.
 
 - The HA components the card and editor host (`ha-card`, `ha-form`, `ha-icon`, `ha-alert`) are deliberately never defined in tests. An undefined element is inert, Lit renders straight through it, and not stubbing them is what keeps this layer free of a test harness.
 - happy-dom lays nothing out, so container queries, forced colours and the colour scheme are checked on the stylesheet text.
@@ -162,7 +162,7 @@ npx vp test run --coverage --coverage.provider=v8 --coverage.reporter=text \
 |---|---|---|
 | `ruff`, `mypy` | exact, `requirements_test.txt` | CI runs nightly; a floating linter turns the build red with no code change. The ruff `rev:` in `.pre-commit-config.yaml` must match; the mypy hook runs `.venv/bin/mypy`, so it follows the pin by itself. |
 | `pytest-homeassistant` | `>=` floor, no cap | one release per Home Assistant version; a pin or a cap would freeze the version tested against |
-| `vite-plus` | exact, `package.json` | it decides what the committed bundle looks like; the `vite` override names the same version |
+| `vite-plus` | exact, `package.json` | it decides what the committed bundle looks like; the `vite` override follows it (see *Card toolchain*) |
 | `happy-dom` | exact | it decides what the DOM suites see; the siblings keep one version |
 | `lit` | caret | maintained, keeps semver |
 
@@ -174,7 +174,7 @@ npx vp test run --coverage --coverage.provider=v8 --coverage.reporter=text \
 
 Adding or changing a user-visible string means touching four files together: `strings.json`, `translations/en.json`, `translations/de.json`, and `icons.json` for a new entity. hassfest checks the keys in CI, and the German copy uses **du**, never **Sie**.
 
-The card's strings live in `src/localize/languages/{de,en}.json`. `src/localize/localize.ts` default-imports each pack (`import de from "./languages/de.json"`), resolves the language from the card config first, then Home Assistant's, then English, and falls back to English for a missing key. A new language is a pack beside `en.json` with the same keys, imported and registered the same way.
+The card's strings live in `src/localize/languages/{de,en}.json`. `src/localize/localize.ts` default-imports each pack (`import de from "./languages/de.json"`), picks the language from `hass.language` (German for `de…`, otherwise English), and falls back to English for a missing key. A new language is a pack beside `en.json` with the same keys, imported and registered the same way, plus its case in `pickLang`.
 
 ## Home Assistant conventions
 
@@ -194,7 +194,7 @@ The card's strings live in `src/localize/languages/{de,en}.json`. `src/localize/
 | `api.py` | Every request to nextbike's GBFS feeds: the URLs, headers and the `NextbikeError` hierarchy. HA-free. |
 | `coordinator.py` | One `SharedSystemClient` per GBFS system, memoised and shared by every station entry on it; the per-entry coordinator with backoff on consecutive failures. |
 | `outage.py` | Sustained-outage detection: the `upstream_unavailable` Repairs issue per system, cleared on the first good answer. |
-| `sensor.py`, `config_flow.py`, `diagnostics.py`, `card_registration.py`, `__init__.py` | The bikes-available sensor and its attribute dict, the system → station flow with its options step, diagnostics, the Lovelace resource registration for the bundle, and the domain setup with the `card_version` WebSocket command. |
+| `sensor.py`, `config_flow.py`, `diagnostics.py`, `card_registration.py`, `__init__.py` | The three sensors of a station and the attribute dict of **Bikes available**, the system → station flow with its options step, diagnostics, the Lovelace resource registration for the bundle, and the domain setup with the `card_version` WebSocket command. |
 | `src/card.ts`, `src/card-styles.ts` | The card and its styles, including the container-query density tiers and the forced-colours rules. |
 | `src/editor.ts`, `src/editor-styles.ts` | The `ha-form` editor. |
 | `src/utils.ts` | Config normalisation, entity discovery, the rack layout and the colour helpers. |

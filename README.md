@@ -160,7 +160,7 @@ entities:
 layout: tabs
 ```
 
-Point `entities` at **Bikes available** sensors: they carry the station details the card draws. The visual editor offers every option below.
+Any of a station's three sensors stands for the station: the card always reads its **Bikes available** sensor, which carries the station details. The visual editor offers every option below.
 
 | Option | Type | Default | Description |
 |---|---|---|---|
