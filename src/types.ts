@@ -33,8 +33,8 @@ export interface HassEntityAttributes {
   rental_uri?: string;
   latitude?: number;
   longitude?: number;
-  // Python sensor emits this as ISO-8601 UTC (sensor.py::_epoch_to_iso),
-  // but YAML configs / older bundles may still surface a raw epoch second.
+  // The sensor emits this as ISO-8601 UTC (sensor.py::_epoch_to_iso); older
+  // versions of the integration sent epoch seconds.
   // relativeTime() handles both shapes.
   last_reported?: number | string;
   is_installed?: boolean;
@@ -57,9 +57,11 @@ export interface HomeAssistant {
   // (`nextbike_austria`) entities, and by `findNextbikeEntities` to
   // discover station sensors while they are unavailable, where
   // `translation_key` tells the bikes sensor from its docks and e-bikes
-  // siblings. custom-card-helpers' HomeAssistant already carries this;
-  // the card's slim local type mirrors just the fields we read.
-  entities?: Record<string, { platform?: string; translation_key?: string } | undefined>;
+  // siblings, and `device_id` which station each belongs to.
+  entities?: Record<
+    string,
+    { platform?: string; translation_key?: string; device_id?: string } | undefined
+  >;
   language?: string;
   // HA core ships translations for common field names ("entities",
   // "name", "icon", etc.) — the editor's _computeLabel chain queries
@@ -237,8 +239,8 @@ interface HaFormExpandableSchema {
 
 export type HaFormSchema = HaFormSelectorSchema | HaFormGridSchema | HaFormExpandableSchema;
 
-// `<ha-form>` element shape — mirror the props the editor sets so
-// `tsc --noEmit` validates the template at compile time.
+// `<ha-form>` element shape: the props the editor sets. Types
+// `querySelector("ha-form")`; nothing checks an html`` template against it.
 interface HaFormElement extends HTMLElement {
   hass?: HomeAssistant;
   data?: Record<string, unknown>;

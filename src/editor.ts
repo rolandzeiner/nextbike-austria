@@ -9,7 +9,7 @@ import type {
 } from "./types";
 import { editorStyles } from "./editor-styles";
 import { et } from "./localize/localize";
-import { normaliseConfig } from "./utils";
+import { findNextbikeEntities, normaliseConfig, stationSensors } from "./utils";
 
 /** `bubbles: true` + `composed: true` are required so the event
  *  crosses our shadow boundary and reaches the dashboard's
@@ -47,8 +47,8 @@ export class NextbikeAustriaCardEditor extends LitElement {
   private _schema(): ReadonlyArray<HaFormSchema> {
     return [
       {
-        // Filter to nextbike-austria sensors only — picking an
-        // unrelated `sensor.*` would render an empty card.
+        // Offer each station once, by the sensor the card draws, and not
+        // its docks and e-bikes sensors.
         // `multiple: true` is what enables station picking. Output
         // is a flat string[] which we translate to the storage
         // `Array<{entity}>` shape in _onFormChanged.
@@ -57,7 +57,7 @@ export class NextbikeAustriaCardEditor extends LitElement {
         selector: {
           entity: {
             multiple: true,
-            filter: { domain: "sensor", integration: "nextbike_austria" },
+            include_entities: findNextbikeEntities(this.hass),
           },
         },
       },
@@ -105,15 +105,11 @@ export class NextbikeAustriaCardEditor extends LitElement {
    *     "name", "icon"). `hass.localize` returns "" on miss, not the
    *     lookup key, so a falsy check is the correct miss signal.
    *  2. The card's editor-namespaced bundle (`editor.<field>`).
-   *  3. Last resort: raw field name (still functional, dev sees the gap). */
-  private _computeLabel = (field: { name: string }): string => {
-    const haKey = `ui.panel.lovelace.editor.card.generic.${field.name}`;
-    const ha = this.hass?.localize?.(haKey);
-    if (ha) return ha;
-    const localised = this._t(field.name);
-    if (localised !== field.name) return localised;
-    return field.name;
-  };
+   *  3. Last resort: raw field name (still functional, dev sees the gap),
+   *     which is what `_t` returns for a key it doesn't have. */
+  private _computeLabel = (field: { name: string }): string =>
+    this.hass?.localize?.(`ui.panel.lovelace.editor.card.generic.${field.name}`) ||
+    this._t(field.name);
 
   /** Helper-text resolver. Only surfaces a helper when an
    *  `editor.<field>_helper` key actually exists in the bundle —
@@ -127,14 +123,13 @@ export class NextbikeAustriaCardEditor extends LitElement {
   /** Translate the saved-config shape to ha-form's input shape.
    *  ha-form's entity selector with `multiple: true` reads/emits a
    *  flat string[]; the storage shape carries `Array<{entity}>` for
-   *  backwards compat with dashboards predating ha-form. */
+   *  backwards compat with dashboards predating ha-form. A picked docks
+   *  or e-bikes sensor appears as its station's bikes sensor, the one the
+   *  form offers; any other would be marked as unknown. */
   private _formData(): Record<string, unknown> {
-    const entities = (this._config.entities ?? [])
-      .map((s) => s.entity)
-      .filter((e): e is string => typeof e === "string" && e.length > 0);
     return {
       ...this._config,
-      entities,
+      entities: stationSensors(this.hass, this._config.entities),
     };
   }
 
@@ -152,10 +147,8 @@ export class NextbikeAustriaCardEditor extends LitElement {
       ...(value as Partial<NextbikeAustriaCardConfig>),
       entities: entityList,
     });
-    // CRITICAL: set _config BEFORE fireEvent. Custom editors don't
-    // receive a re-setConfig after config-changed, so a fireEvent-only
-    // path leaves _config stale and the next render reverts the form
-    // to its pre-change value.
+    // Set _config first, so the form keeps the new value without waiting
+    // for HA to call setConfig again.
     this._config = next;
     fireEvent(this, "config-changed", { config: next });
   };

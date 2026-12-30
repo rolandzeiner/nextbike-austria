@@ -1,8 +1,3 @@
-# Unified .gitignore for the *-austria HACS portfolio (6 integrations,
-# all Lit 3 + TypeScript + Rolldown card + HA Python integration).
-# Reviewed 2026-05-08 — composed from the union of all 6 existing files,
-# de-duplicated, with per-repo paths replaced by globbed equivalents.
-
 # ───────────────────────────────────────────────────────────────────
 # Python
 # ───────────────────────────────────────────────────────────────────
@@ -41,7 +36,7 @@ ENV/
 .python-version
 .HA_VERSION
 # uv lockfile — local-dev artifact only. CI installs from
-# requirements_test.txt (pip), not uv. Committing it would tie all
+# requirements_test.txt, not from this file. Committing it would tie all
 # contributors to uv and produce a noisy diff on every dep sync.
 uv.lock
 
@@ -91,8 +86,7 @@ Desktop.ini
 .claude/
 # Defensive: re-ignore project-level skills explicitly so they stay
 # out of git even if someone later adds a !.claude/<something>
-# exception that would un-ignore the parent dir. Portfolio-wide rules
-# belong in the user-level austria-portfolio-workflow skill, not here.
+# exception that would un-ignore the parent dir.
 .claude/skills/
 .claude-cache/
 .claude-*
@@ -137,7 +131,11 @@ config/
 # ───────────────────────────────────────────────────────────────────
 # Personal dev tooling — push/sync scripts targeting a dev box, scratch
 # ───────────────────────────────────────────────────────────────────
-scripts/
+# `scripts/*`, not `scripts/`: git can't re-include a file from an ignored
+# folder. The two build files are part of the card's toolchain.
+scripts/*
+!scripts/strip-css-comments.mjs
+!scripts/strip-css-comments.d.mts
 dev-push.sh
 dev/
 test/
@@ -154,3 +152,6 @@ private_*.py
 # ───────────────────────────────────────────────────────────────────
 custom_components/*/_dev_fixture.py
 .vitest/
+
+# Where the test package keeps the Home Assistant config a test writes to.
+tests/testing_config/

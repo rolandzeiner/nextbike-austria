@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, patch
 
 from homeassistant.const import CONF_SCAN_INTERVAL
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.nextbike_austria.const import (
     CONF_STATION_ID,
@@ -17,15 +17,6 @@ from custom_components.nextbike_austria.const import (
 )
 
 from ._fakes import FakeClient
-from .conftest import BASE_ENTRY_DATA
-
-# Hauptbahnhof S U overrides the canonical Hoher Markt station so the
-# entity-id slugs in the assertions stay distinct.
-BASE_DATA = {
-    **BASE_ENTRY_DATA,
-    CONF_STATION_ID: "68586882",
-    CONF_STATION_NAME: "Hauptbahnhof S U",
-}
 
 
 def _station_with_capacity() -> dict[str, Any]:
@@ -112,10 +103,8 @@ async def test_all_three_sensors_populated_when_capacity_known(
 async def test_options_update_triggers_reload(hass: HomeAssistant) -> None:
     """Updating an entry's options must fire ``async_reload``.
 
-    The previous version only checked that options were stored — which
-    ``async_update_entry`` does on its own — so the listener could be
-    deleted and the test would still pass. Spying on ``async_reload``
-    proves the wiring is intact.
+    Spies on ``async_reload``: ``async_update_entry`` stores the options on
+    its own, so stored options don't prove the listener is wired.
     """
     station = _station_with_capacity()
     entry = _make_entry("68586882", "Hauptbahnhof S U", "nextbike_wr")

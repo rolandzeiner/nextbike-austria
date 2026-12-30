@@ -1,8 +1,10 @@
-// Must match CARD_VERSION in custom_components/nextbike_austria/const.py
-// byte-for-byte — drift causes an infinite reload-banner loop.
-// Python's CARD_VERSION is aliased to INTEGRATION_VERSION (read from
-// manifest.json), so a manifest bump is what to mirror here.
-export const CARD_VERSION = "1.5.1";
+/** The integration's domain (`manifest.json`). */
+export const DOMAIN = "nextbike_austria";
+
+// Must match `version` in custom_components/nextbike_austria/manifest.json
+// byte for byte: the version banner compares the two, and with this one
+// behind it shows after every update and Reload can't clear it.
+export const CARD_VERSION = "1.5.2";
 
 // System-specific brand tints for the header accent. Pulled from each
 // operator's public brand guides; falls back to theme primary otherwise.
@@ -14,10 +16,3 @@ export const SYSTEM_ACCENT: Record<string, string> = {
   nextbike_al: "#E30613", // Linz red
   nextbike_ka: "#FFC20E", // Klagenfurt yellow
 };
-
-// E-bike vehicle-type ids are no longer hardcoded on the card side.
-// The Python coordinator resolves them live from GBFS `propulsion_type`
-// and surfaces the set as the `e_bike_vehicle_type_ids` sensor
-// attribute; the card reads it via `getEbikeIds(attrs)` in utils.ts
-// (with a small fallback for the brief Python-old/JS-new window after
-// an upgrade).

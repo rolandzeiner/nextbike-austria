@@ -140,12 +140,32 @@ def _station_label(station: dict[str, Any]) -> str:
     return name
 
 
+@callback
+def _save_and_reload(hass: HomeAssistant, entry: ConfigEntry, **changes: Any) -> None:
+    """Write the entry and have it reloaded exactly once.
+
+    The update listener from __init__.py reloads after a write, so a reload
+    from here next to it would be a second one. It stays quiet in two cases,
+    and the flow would then say "saved" while the station stays dead:
+
+    - The setup had failed: the listener exists only after a successful one.
+      Look for it before the write, whose reload removes it.
+    - Nothing changed, for example when a station that failed is confirmed
+      with the settings it has.
+    """
+    has_listener = bool(entry.update_listeners)
+    changed = hass.config_entries.async_update_entry(entry, **changes)
+    if not (has_listener and changed):
+        hass.config_entries.async_schedule_reload(entry.entry_id)
+
+
 class NextbikeAustriaConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle the multi-step config flow for Nextbike Austria."""
 
     # Bump VERSION + add async_migrate_entry when entry.data shape changes
     # in a non-additive way (renames, removals, type changes). MINOR_VERSION
-    # bumps for additive changes that older HA versions can still load.
+    # bumps for additive changes that older releases of this integration can
+    # still load.
     # Tracks the config-entry schema, NOT the integration release version.
     VERSION = 1
     MINOR_VERSION = 1
@@ -341,15 +361,16 @@ class NextbikeAustriaOptionsFlow(OptionsFlow):
         """Handle options."""
         config = {**self.config_entry.data, **self.config_entry.options}
         if user_input is not None:
-            interval = int(user_input.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL))
-            return self.async_create_entry(
-                data={
-                    CONF_SCAN_INTERVAL: interval,
-                    CONF_TRACK_E_BIKE_RANGE: bool(
-                        user_input.get(CONF_TRACK_E_BIKE_RANGE, False)
-                    ),
-                }
-            )
+            options = {
+                CONF_SCAN_INTERVAL: int(
+                    user_input.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
+                ),
+                CONF_TRACK_E_BIKE_RANGE: bool(
+                    user_input.get(CONF_TRACK_E_BIKE_RANGE, False)
+                ),
+            }
+            _save_and_reload(self.hass, self.config_entry, options=options)
+            return self.async_create_entry(data=options)
 
         default_interval = int(config.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL))
         default_track = bool(config.get(CONF_TRACK_E_BIKE_RANGE, False))

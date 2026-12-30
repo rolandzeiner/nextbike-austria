@@ -27,10 +27,10 @@ Before a PR, run the gate in *Verification gate*. It is what CI runs, so failing
 ## Python environment
 
 - The project uses [`uv`](https://docs.astral.sh/uv/) for Python environments, the same tool CI installs with (`astral-sh/setup-uv` and `uv pip install --system`), so a gate that passes locally resolves what CI resolves. Plain `python -m venv` and `pip` work too.
-- `3.14` is the CI interpreter and what `pytest-homeassistant-custom-component` requires. It is deliberately not the support floor; see *Two Python versions*.
+- `3.14` is the CI interpreter and what `pytest-homeassistant` requires. It is deliberately not the support floor; see *Two Python versions*.
 - `pre-commit install` runs ruff, ruff-format, mypy and `vp check` on every commit, plus the whitespace hooks, from which the built bundle is excluded (see *Card toolchain*).
-- A venv built months ago drifts from `requirements_test.txt`. Re-run `uv pip install -U -r requirements_test.txt` after a pin bump and whenever you come back to the repo; the `-U` is what moves a floating range such as PHACC's.
-- `requirements_test.txt` carries its own rules in its header comment: PHACC governs the test stack, and nothing it pins is declared again.
+- A venv built months ago drifts from `requirements_test.txt`. Re-run `uv pip install -U -r requirements_test.txt` after a pin bump and whenever you come back to the repo; the `-U` is what moves a floor such as `pytest-homeassistant`'s.
+- `requirements_test.txt` carries its own rules in its comments: `pytest-homeassistant` governs the test stack, and nothing it pins is declared again.
 - `custom_components/nextbike_austria/_dev_fixture.py` is gitignored and the `no-dev-fixture` CI job fails if it ever lands. It injects synthetic data for local card work.
 
 ## Two Python versions
@@ -69,16 +69,17 @@ Commit the built bundle. End users install through the Marketplace and never run
 Things in `vite.config.ts` that fail silently if you change them:
 
 - The banner must be a **legal** comment, `/*! ... */`, with `comments: { legal: true }`. The minifier strips a `//` banner without a word; only the built file's first bytes show it.
-- **`minify` lives on `rolldownOptions.output`, with `dropConsole: false`.** Vite's library mode skips whitespace minification for ES output, so `build.minify` alone ships the bundle with its whitespace left in. `dropConsole` is all-or-nothing, and the `console.*` calls here sit in `catch` blocks, where dropping them turns a caught error into a silent one.
+- **`minify` lives on `rolldownOptions.output`, with `dropConsole: false`.** Vite's library mode skips whitespace minification for ES output, so `build.minify` alone ships the bundle with its whitespace left in. `dropConsole` is all-or-nothing: it would silently remove a `console.*` call that reports a caught error.
 - **Dev vs prod comes from `--mode development`** (`npm run dev`). A plain `vp build` is production: minified, no sourcemap.
 - **`fmt.embeddedLanguageFormatting` stays `"off"`.** Otherwise Oxfmt reformats Lit `html` and `css` templates and changes the whitespace inside rendered elements, which is a DOM change, not a style change.
 - **Decorators are not configured.** Rolldown reads `tsconfig.json` itself and enables Lit's legacy decorators from it. If that ever regresses, class fields overwrite Lit's accessors and reactivity dies while the build stays green; `src/card.test.ts` reads `elementProperties` back off the card and catches it.
+- **`plugins` runs `scripts/strip-css-comments.mjs` in production builds.** A minifier only minifies JavaScript, and a Lit `css` template's contents are string data, so without it every CSS comment and its indentation ship to users. It is a file shared with the sibling cards, byte for byte (don't edit it here), with its types in `scripts/strip-css-comments.d.mts` and its test in `src/strip-css-comments.test.ts`; it stays off under `npm run dev` and `vp test`. `.gitignore` re-includes both files by name, which only works under `scripts/*`, never `scripts/`.
 - **`lint.plugins` replaces Oxlint's defaults.** It names `typescript`, `unicorn` and `oxc` next to `vitest`; drop one and its rules stop running without a word. The `vitest/*` rules fail a committed `.only` or `.skip`, a test without an assertion, a duplicate title, an `expect` inside an `if` and a bare `toThrow()`, and `reportUnusedDisableDirectives` fails a disable comment that no longer suppresses anything.
 - **`lint.options.denyWarnings: true`.** Without it `vp check` exits 0 on warnings, and CI and pre-commit let them through.
 - **`codeSplitting: false`.** The card is one file; a dashboard resource can't load a second chunk the bundler decided on. The editor is eagerly imported and inlined by it.
 - **`emptyOutDir: false`.** Vite empties the output directory before each build by default, and `www/` sits inside the integration package.
 
-The `vite` override in `package.json` must name the same version as `vite-plus`. It keeps npm from installing upstream Vite next to Vite+'s core. Dependabot bumps `vite-plus` but not the override, and `src/toolchain.test.ts` fails until both match. Bump with `npx --package=vite-plus@<new> vp migrate --no-interactive`, which moves both; `npm install vite-plus@<new>` fails with ERESOLVE.
+The `vite` override in `package.json` must name the core that the installed `vite-plus` depends on (`dependencies.vite` in its `package.json`; since Vite+ 1.7.0 the core is versioned after the Vite it wraps, not after Vite+). It keeps npm from installing upstream Vite next to Vite+'s core. Dependabot bumps `vite-plus` but not the override, and `src/toolchain.test.ts` fails until both match. Bump with `npx --package=vite-plus@<new> vp migrate --no-interactive`, which moves both; `npm install vite-plus@<new>` fails with ERESOLVE.
 
 The build does not type-check. `vp check` is the only thing between a type error and a green build, which is why the gate runs it as its own step. It also catches a backtick inside a Lit `css` or `html` template, comments included, which ends the template early and fails the card at load while the build stays green.
 
@@ -122,12 +123,12 @@ Two of these are easy to skip and expensive to skip:
 
 ## Tests
 
-**Python.** `pytest tests/` runs on `pytest-homeassistant-custom-component`. `tests/conftest.py` holds what a new test starts from: `station_snapshot()` builds a coordinator snapshot, `tests/_fakes.py` the fake GBFS responses, and three autouse fixtures are on in every test (`auto_enable_custom_integrations`, `mock_aiohttp_session` and `no_deprecated_ha_api`). `test_api.py` opens with an AST guard: `api.py` may import only the standard library and aiohttp, and a relative import counts as a violation, since `const.py` pulls Home Assistant in for the User-Agent. `test_user_agent.py` parametrises both outbound call sites, the coordinator's feed refresh and the config flow's catalogue probe. `test_sensor.py` pins the sensor's attribute dict, which the card and user templates read; `test_outage.py` covers the Repairs issue; `test_init.py` the WebSocket `card_version` command and the entry unload and remove paths. The harness traps that cost an afternoon:
+**Python.** `pytest tests/` runs on `pytest-homeassistant`. `tests/conftest.py` holds what a new test starts from: `station_snapshot()` builds a coordinator snapshot, `tests/_fakes.py` the fake GBFS responses, and three autouse fixtures are on in every test (`auto_enable_custom_integrations`, `mock_aiohttp_session` and `no_deprecated_ha_api`). `test_api.py` opens with an AST guard: `api.py` may import only the standard library and aiohttp, and a relative import counts as a violation, since `const.py` pulls Home Assistant in for the User-Agent. `test_user_agent.py` parametrises both outbound call sites, the coordinator's feed refresh and the config flow's catalogue probe. `test_sensor.py` pins the sensor's attribute dict, which the card and user templates read; `test_outage.py` covers the Repairs issue; `test_init.py` the WebSocket `card_version` command and the entry unload and remove paths. The harness traps that cost an afternoon:
 
 - The autouse `no_deprecated_ha_api` fixture fails any test that trips Home Assistant's deprecation channel, in both of HA's message shapes. A test that exercises a deprecated API on purpose takes `@pytest.mark.allow_deprecated_ha_api`; don't weaken the fixture.
 - Unknown markers fail the run (`strict_markers`), a hung fixture fails after 15 s, and a `DeprecationWarning` reached through our own code is an error (`pytest.ini` says which libraries are exempt and how to add one).
 
-**Card.** The suites sit beside the sources as `src/**/*.test.ts` and import from `vite-plus/test`, not `vitest`. `utils.test.ts` runs in plain Node and covers the pure helpers: the e-bike id set, the `https:` link guard, entity auto-detection, config defaults, the e-bike and classic-bike counts, battery colours, the footer's relative time, station names, attribute coercion and the operator-colour contrast. Anything that needs a DOM opts in with a `@vitest-environment happy-dom` line in the file's leading comment: `card.test.ts` mounts the card and the editor (registration and the decorator check, the card API, station resolution, the unreachable-upstream state, the re-render gate, the version banner, the tab layout, accessibility, the rack colours and legend, the rendered markup); `shared-render.test.ts` covers the WebSocket version probe and the reload banner. Four suites guard CSS text, since Node does no layout: `grid-cell.test.ts` the gated grid-cell rules, `density-tiers.test.ts` that the container-query tiers reach the rack, `forced-colors.test.ts` the high-contrast slot colours, `color-scheme.test.ts` that the card inherits Home Assistant's colour scheme. `toolchain.test.ts` pins the `vite` override named in *Card toolchain*.
+**Card.** The suites sit beside the sources as `src/**/*.test.ts` and import from `vite-plus/test`, not `vitest`. `utils.test.ts` runs in plain Node and covers the pure helpers: the e-bike id set, the `https:` link guard, entity auto-detection, config defaults, the e-bike and classic-bike counts, battery colours, the footer's relative time, station names, which sensor stands for a station, attribute coercion and the operator-colour contrast. Anything that needs a DOM opts in with a `@vitest-environment happy-dom` line in the file's leading comment: `card.test.ts` mounts the card and the editor (registration and the decorator check, the card API, station resolution, the unreachable-upstream state, the re-render gate, the version banner, the tab layout, accessibility, the rack colours and legend, the rendered markup); `version-banner.test.ts` covers the version banner, shared with the sibling cards. Four suites guard CSS text, since Node does no layout: `grid-cell.test.ts` the gated grid-cell rules, `density-tiers.test.ts` that the container-query tiers reach the rack, `forced-colors.test.ts` the high-contrast slot colours, `color-scheme.test.ts` that the card inherits Home Assistant's colour scheme. `toolchain.test.ts` pins the `vite` override named in *Card toolchain*.
 
 - The HA components the card and editor host (`ha-card`, `ha-form`, `ha-icon`, `ha-alert`) are deliberately never defined in tests. An undefined element is inert, Lit renders straight through it, and not stubbing them is what keeps this layer free of a test harness.
 - happy-dom lays nothing out, so container queries, forced colours and the colour scheme are checked on the stylesheet text.
@@ -153,15 +154,15 @@ npx vp test run --coverage --coverage.provider=v8 --coverage.reporter=text \
 
 ## Version sync
 
-`manifest.json` `version` and `src/const.ts` `CARD_VERSION` must match byte for byte. `const.py` derives its value from the manifest at import, so the Python side needs no edit, and `tests/test_card_version.py` enforces the pair. The failure mode: the card's version check sees a mismatch, shows the reload banner, the reload re-serves the same bundle, and the banner comes back, for every user. A bump edits both files, rebuilds the bundle and commits all three together. Neither carries a `-beta` suffix: a pre-release has the final release's number and GitHub's pre-release flag. The README badge reads the latest release tag and needs no edit.
+`manifest.json` `version` and `src/const.ts` `CARD_VERSION` must match byte for byte. `const.py` derives its value from the manifest at import, so the Python side needs no edit, and `tests/test_card_version.py` enforces the pair. The failure mode: the card's banner asks every user to reload, and after the reload says the old card is still cached, until the pair matches again. A bump edits both files, rebuilds the bundle and commits all three together. Neither carries a `-beta` suffix: a pre-release has the final release's number and GitHub's pre-release flag. The README badge reads the latest release tag and needs no edit.
 
 ## Dependencies
 
 | Package | Pin | Why |
 |---|---|---|
-| `ruff`, `mypy` | exact, `requirements_test.txt` | CI runs nightly; a floating linter turns the build red with no code change. The `rev:` in `.pre-commit-config.yaml` must match; check both tools when bumping either. |
-| `pytest-homeassistant-custom-component` | `>=` floor with a `<` cap | it tracks HA core; pinning it would freeze the HA version tested against |
-| `vite-plus` | exact, `package.json` | it decides what the committed bundle looks like; the `vite` override names the same version |
+| `ruff`, `mypy` | exact, `requirements_test.txt` | CI runs nightly; a floating linter turns the build red with no code change. The ruff `rev:` in `.pre-commit-config.yaml` must match; the mypy hook runs `.venv/bin/mypy`, so it follows the pin by itself. |
+| `pytest-homeassistant` | `>=` floor, no cap | one release per Home Assistant version; a pin or a cap would freeze the version tested against |
+| `vite-plus` | exact, `package.json` | it decides what the committed bundle looks like; the `vite` override follows it (see *Card toolchain*) |
 | `happy-dom` | exact | it decides what the DOM suites see; the siblings keep one version |
 | `lit` | caret | maintained, keeps semver |
 
@@ -173,7 +174,7 @@ npx vp test run --coverage --coverage.provider=v8 --coverage.reporter=text \
 
 Adding or changing a user-visible string means touching four files together: `strings.json`, `translations/en.json`, `translations/de.json`, and `icons.json` for a new entity. hassfest checks the keys in CI, and the German copy uses **du**, never **Sie**.
 
-The card's strings live in `src/localize/languages/{de,en}.json`. `src/localize/localize.ts` default-imports each pack (`import de from "./languages/de.json"`), resolves the language from the card config first, then Home Assistant's, then English, and falls back to English for a missing key. A new language is a pack beside `en.json` with the same keys, imported and registered the same way.
+The card's strings live in `src/localize/languages/{de,en}.json`. `src/localize/localize.ts` default-imports each pack (`import de from "./languages/de.json"`), picks the language from `hass.language` (German for `de…`, otherwise English), and falls back to English for a missing key. A new language is a pack beside `en.json` with the same keys, imported and registered the same way, plus its case in `pickLang`.
 
 ## Home Assistant conventions
 
@@ -193,11 +194,11 @@ The card's strings live in `src/localize/languages/{de,en}.json`. `src/localize/
 | `api.py` | Every request to nextbike's GBFS feeds: the URLs, headers and the `NextbikeError` hierarchy. HA-free. |
 | `coordinator.py` | One `SharedSystemClient` per GBFS system, memoised and shared by every station entry on it; the per-entry coordinator with backoff on consecutive failures. |
 | `outage.py` | Sustained-outage detection: the `upstream_unavailable` Repairs issue per system, cleared on the first good answer. |
-| `sensor.py`, `config_flow.py`, `diagnostics.py`, `card_registration.py`, `__init__.py` | The bikes-available sensor and its attribute dict, the system → station flow with its options step, diagnostics, the Lovelace resource registration for the bundle, and the domain setup with the `card_version` WebSocket command. |
+| `sensor.py`, `config_flow.py`, `diagnostics.py`, `card_registration.py`, `__init__.py` | The three sensors of a station and the attribute dict of **Bikes available**, the system → station flow with its options step, diagnostics, the Lovelace resource registration for the bundle, and the domain setup with the `card_version` WebSocket command. |
 | `src/card.ts`, `src/card-styles.ts` | The card and its styles, including the container-query density tiers and the forced-colours rules. |
 | `src/editor.ts`, `src/editor-styles.ts` | The `ha-form` editor. |
 | `src/utils.ts` | Config normalisation, entity discovery, the rack layout and the colour helpers. |
-| `src/shared-render.ts` | The version banner, the WebSocket version check and cache-wipe reload. |
+| `src/version-banner.ts` | The portfolio's version banner, copied byte for byte from the card scaffold (don't edit it here). |
 | `src/localize/` | The card strings. |
 
 ### Adding a card option

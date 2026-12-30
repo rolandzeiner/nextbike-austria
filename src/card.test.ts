@@ -16,9 +16,10 @@
  * 2. **Behaviour.** The hass gate in shouldUpdate, the tab strip's keyboard
  *    handling, the version banner and the empty states.
  * 3. **The rendered markup, pinned.** Each scenario under "rendered markup"
- *    snapshots the card with Lit's comment markers removed, whitespace runs
- *    squeezed to one space and none left between tags, so a refactor of the
- *    render helpers must reproduce the same elements, attributes and text.
+ *    snapshots the card without the version banner and Lit's comment
+ *    markers, whitespace runs squeezed to one space and none left between
+ *    tags, so a refactor of the render helpers must reproduce the same
+ *    elements, attributes and text.
  *    When to update a snapshot: CONTRIBUTING.md.
  *
  * `ha-card` and `ha-icon` are HA elements that do not exist here; happy-dom
@@ -116,6 +117,10 @@ const MINIMAL: HassEntityAttributes = {
   rental_uri: "javascript:alert(1)",
 };
 
+/** Two of a station's three sensors, as the entity registry lists them. */
+const bikes = { platform: "nextbike_austria", translation_key: "bikes_available", device_id: "a" };
+const docks = { ...bikes, translation_key: "docks_available" };
+
 function hass(states: Record<string, [string, HassEntityAttributes]>): HomeAssistant {
   return {
     language: "en",
@@ -139,25 +144,23 @@ async function mount(config: Record<string, unknown>, h?: HomeAssistant): Promis
 
 const root = (el: Card): ShadowRoot => el.shadowRoot!;
 
-/** The card's markup without Lit's comment markers, with whitespace runs
- *  squeezed to one space and none left between tags. The markers are
- *  removed as DOM nodes from a clone, not by pattern-matching the HTML
- *  string, which would be incomplete sanitisation. */
+/** The card's markup without the version banner, whose tag changes with its
+ *  revision, and without Lit's comment markers, with whitespace runs squeezed
+ *  to one space and none left between tags. The markers are removed as DOM
+ *  nodes from a clone, not by pattern-matching the HTML string, which would
+ *  be incomplete sanitisation. */
 function markup(el: Card): string {
   const card = root(el).querySelector("ha-card");
   if (!card) return "";
   const clone = card.cloneNode(true) as Element;
+  if (clone.firstElementChild?.localName.startsWith("rz-version-banner")) {
+    clone.firstElementChild.remove();
+  }
   const walker = document.createTreeWalker(clone, NodeFilter.SHOW_COMMENT);
   const markers: Node[] = [];
   while (walker.nextNode()) markers.push(walker.currentNode);
   for (const marker of markers) marker.parentNode?.removeChild(marker);
   return clone.outerHTML.replace(/\s+/g, " ").replace(/>\s+</g, "><").trim();
-}
-
-/** Let a pending WebSocket probe resolve and the card re-render. */
-async function settle(el: Card): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  await el.updateComplete;
 }
 
 // --- registration -----------------------------------------------------------
@@ -179,18 +182,22 @@ describe("custom element registration", () => {
     const h = {
       states: {},
       entities: {
-        "sensor.nb": { platform: "nextbike_austria" },
+        "sensor.nb": bikes,
+        "sensor.nb_docks": docks,
         "sensor.other": { platform: "other" },
       },
     } as HomeAssistant;
     expect(entry.getEntitySuggestion?.(h, "sensor.nb")).toEqual({
       config: { type: "custom:nextbike-austria-card", entities: [{ entity: "sensor.nb" }] },
     });
+    expect(entry.getEntitySuggestion?.(h, "sensor.nb_docks")).toEqual({
+      config: { type: "custom:nextbike-austria-card", entities: [{ entity: "sensor.nb" }] },
+    });
     expect(entry.getEntitySuggestion?.(h, "sensor.other")).toBeNull();
     expect(entry.getEntitySuggestion?.(h, "light.nb")).toBeNull();
   });
 
-  const reactive = ["hass", "_config", "_activeTab", "_versionMismatch", "_tickKey", "preview"];
+  const reactive = ["hass", "_config", "_activeTab", "preview"];
 
   it("keeps Lit's reactive properties through decorator lowering", () => {
     const ctor = customElements.get("nextbike-austria-card") as unknown as {
@@ -285,6 +292,39 @@ describe("editor", () => {
     return editor;
   };
 
+  it("offers each station once, by its bikes sensor", async () => {
+    const h = hass({ "sensor.nb_a": ["3", FULL], "sensor.nb_a_docks": ["7", { capacity: 10 }] });
+    h.entities = { "sensor.nb_a": bikes, "sensor.nb_a_docks": docks };
+    const editor = await mountEditor(["sensor.nb_a"], h);
+    const form = editor.shadowRoot!.querySelector("ha-form") as unknown as {
+      schema: { name: string; selector?: { entity?: { include_entities?: string[] } } }[];
+    };
+    expect(form.schema[0]!.selector!.entity!.include_entities).toEqual(["sensor.nb_a"]);
+  });
+
+  // The form marks a sensor it doesn't offer as unknown.
+  it("shows a picked docks sensor as the station it stands for", async () => {
+    const h = hass({ "sensor.nb_a": ["3", FULL], "sensor.nb_a_docks": ["7", { capacity: 10 }] });
+    h.entities = { "sensor.nb_a": bikes, "sensor.nb_a_docks": docks };
+    const editor = await mountEditor(["sensor.nb_a_docks", "sensor.nb_a"], h);
+    const form = editor.shadowRoot!.querySelector("ha-form") as unknown as {
+      data: { entities: string[] };
+    };
+    expect(form.data.entities).toEqual(["sensor.nb_a"]);
+  });
+
+  it("labels a field in Home Assistant's words, then in the card's own", async () => {
+    const h = hass({ "sensor.nb_a": ["3", FULL] });
+    h.localize = (key) => (key.endsWith(".generic.entities") ? "Entities" : "");
+    const editor = await mountEditor(["sensor.nb_a"], h);
+    const form = editor.shadowRoot!.querySelector("ha-form") as unknown as {
+      computeLabel: (field: { name: string }) => string;
+    };
+    expect(form.computeLabel({ name: "entities" })).toBe("Entities");
+    expect(form.computeLabel({ name: "show_rack" })).toBe("Show bike rack");
+    expect(form.computeLabel({ name: "no_such_field" })).toBe("no_such_field");
+  });
+
   it("names each picked sensor that no longer exists (WCAG 3.3.1)", async () => {
     const editor = await mountEditor(
       ["sensor.nb_a", "sensor.gone"],
@@ -321,6 +361,25 @@ describe("station resolution", () => {
       hass({ "sensor.nb_a": ["4", { ...FULL, system_id: "nextbike_wr" }] }),
     );
     expect(root(el).querySelector(".title")?.textContent?.trim()).toBe("Hauptbahnhof");
+  });
+
+  it("draws the station when its docks sensor is picked, and draws it once", async () => {
+    const h = hass({
+      "sensor.nb_a": ["3", FULL],
+      "sensor.nb_a_docks": ["7", { capacity: 10 }],
+    });
+    h.entities = { "sensor.nb_a": bikes, "sensor.nb_a_docks": docks };
+    const el = await mount({ entities: ["sensor.nb_a_docks", "sensor.nb_a"] }, h);
+    expect([...root(el).querySelectorAll(".metric-num")].map((n) => n.textContent)).toEqual(["3"]);
+    expect(root(el).querySelector("ha-alert")).toBeNull();
+  });
+
+  it("finds the station as soon as the entity registry has loaded", async () => {
+    const h = hass({ "sensor.nb_a": ["3", FULL], "sensor.nb_a_docks": ["7", { capacity: 10 }] });
+    const el = await mount({ entities: ["sensor.nb_a_docks"] }, h);
+    el.hass = { ...h, entities: { "sensor.nb_a": bikes, "sensor.nb_a_docks": docks } };
+    await el.updateComplete;
+    expect(root(el).querySelector(".metric-num")?.textContent).toBe("3");
   });
 
   it("names each picked station whose entity is gone", async () => {
@@ -477,6 +536,18 @@ describe("re-render gate", () => {
     expect(el.getAttribute("layout")).toBe("grid");
   });
 
+  it("keeps the age label current between polls, until the card is removed", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"], now: NOW });
+    const el = await mount({ entities: ["sensor.nb_a"] }, hass({ "sensor.nb_a": ["3", FULL] }));
+    const label = () => root(el).querySelector(".timestamp")?.textContent?.trim();
+    expect(label()).toMatch(/^updated 5\smin ago$/);
+    vi.advanceTimersByTime(60_000);
+    await el.updateComplete;
+    expect(label()).toMatch(/^updated 6\smin ago$/);
+    el.remove();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("re-renders when the config changes", async () => {
     const el = await mount({ entities: ["sensor.nb_a"] }, hass({ "sensor.nb_a": ["3", FULL] }));
     el.setConfig({ entities: ["sensor.nb_a"], hide_attribution: true } as never);
@@ -487,56 +558,24 @@ describe("re-render gate", () => {
 
 // --- version banner ---------------------------------------------------------------
 
+// What the banner does is covered in version-banner.test.ts.
 describe("version banner", () => {
-  it("appears when the backend runs a different version", async () => {
-    const h = {
-      ...hass({ "sensor.nb_a": ["3", FULL] }),
-      callWS: async <T>() => ({ version: "9.9.9" }) as T,
-    };
-    const el = await mount({ entities: ["sensor.nb_a"] }, h);
-    await settle(el);
-    expect(root(el).querySelector(".banner")?.textContent).toContain("9.9.9");
-  });
+  const first = (el: Card) => root(el).querySelector("ha-card")!.firstElementChild!.localName;
 
-  it("stays out of the edit dialog's preview, where a reload loses the edit", async () => {
-    const h = {
-      ...hass({ "sensor.nb_a": ["3", FULL] }),
-      callWS: async <T>() => ({ version: "9.9.9" }) as T,
-    };
-    const config: Record<string, unknown> = { entities: ["sensor.nb_a"] };
-    const el = document.createElement("nextbike-austria-card") as unknown as Card;
-    el.preview = true;
-    el.setConfig(config);
-    el.hass = h;
-    document.body.appendChild(el);
-    await settle(el);
-    expect(root(el).querySelector(".banner")).toBeNull();
-  });
-
-  it("drops the banner when HA turns the card into a preview", async () => {
-    const h = {
-      ...hass({ "sensor.nb_a": ["3", FULL] }),
-      callWS: async <T>() => ({ version: "9.9.9" }) as T,
-    };
-    const el = await mount({ entities: ["sensor.nb_a"] }, h);
-    await settle(el);
-    expect(root(el).querySelector(".banner")).not.toBeNull();
+  it.each([
+    ["stations", { entities: ["sensor.nb_a"] }, hass({ "sensor.nb_a": ["3", FULL] })],
+    [
+      "tabs",
+      { entities: ["sensor.nb_a", "sensor.nb_b"], layout: "tabs" },
+      hass({ "sensor.nb_a": ["3", FULL], "sensor.nb_b": ["4", OVERFLOW] }),
+    ],
+    ["the empty state", { entities: [] }, hass({})],
+  ])("comes first above %s, and stays out of the preview", async (_name, config, h) => {
+    const el = await mount(config, h);
+    expect(first(el)).toMatch(/^rz-version-banner-r\d+$/);
     el.preview = true;
     await el.updateComplete;
-    expect(root(el).querySelector(".banner")).toBeNull();
-  });
-
-  it("probes the backend once, not on every hass update", async () => {
-    let calls = 0;
-    const callWS = async <T>(): Promise<T> => {
-      calls++;
-      return {} as T;
-    };
-    const h = { ...hass({ "sensor.nb_a": ["3", FULL] }), callWS };
-    const el = await mount({ entities: ["sensor.nb_a"] }, h);
-    el.hass = { ...h, states: { ...h.states } };
-    await settle(el);
-    expect(calls).toBe(1);
+    expect(first(el)).not.toMatch(/^rz-version-banner/);
   });
 });
 
@@ -591,9 +630,11 @@ describe("tab layout", () => {
 
   it("switches panels on click", async () => {
     const el = await mountTabs();
+    const intoView = vi.spyOn(tabs(el)[2]!, "scrollIntoView");
     tabs(el)[2]!.click();
     await el.updateComplete;
     expect(selected(el)).toBe(2);
+    expect(intoView).toHaveBeenCalledOnce();
     expect(root(el).querySelector("section.station")?.id).toBe("nbpanel-2");
   });
 
@@ -635,7 +676,7 @@ describe("tab layout", () => {
   });
 });
 
-// --- rendered markup --------------------------------------------------------------
+// --- accessibility --------------------------------------------------------
 
 describe("accessibility", () => {
   it("names the tab strip", async () => {
@@ -721,6 +762,8 @@ describe("legend", () => {
     expect(keys(el)).toContain("Bike");
   });
 });
+
+// --- rendered markup ------------------------------------------------------
 
 describe("rendered markup", () => {
   it("a full station stacked above an overflowing one", async () => {

@@ -16,19 +16,9 @@ from homeassistant.const import __version__ as _HA_VERSION
 
 DOMAIN: Final = "nextbike_austria"
 
-# Integration version — read from `manifest.json` at import so there is
-# exactly one source of truth. manifest.json is what HACS reads; a literal
-# here only adds a second place to forget on release day, which is precisely
-# what happened cutting v1.3.0 (caught by `tests/test_card_version.py`).
-#
-# This is safe on the event loop, despite what the previous comment here
-# claimed. HA imports integrations via `async_add_import_executor_job`
-# (`Integration.import_executor` defaults to True — loader.py:876), so the
-# module body runs on an import-executor thread, and `util.loop.protect_loop`
-# only checks when `threading.get_ident() == loop_thread_id`
-# (util/loop.py:192). Even on the loop, the call below (`Path.read_text`) is
-# registered in block_async_io.py with `strict=False`, so it would warn
-# rather than raise. Verified against home-assistant/core 2026.7.4.
+# Read from `manifest.json`, which is what HACS reads, so the version has one
+# source on the Python side. HA imports integrations in an executor thread, so
+# reading the file here doesn't block the event loop.
 INTEGRATION_VERSION: Final = json.loads(
     (Path(__file__).parent / "manifest.json").read_text(encoding="utf-8")
 )["version"]
@@ -42,15 +32,13 @@ CONF_TRACK_E_BIKE_RANGE: Final = "track_e_bike_range"
 
 # Attribution for data shipped to entities. Nextbike's GBFS
 # `system_information.license_id` is CC0-1.0, so there is no legal
-# attribution requirement — but crediting the operator is polite and
-# mirrors the Wiener-Linien-Austria integration's pattern.
+# attribution requirement — but crediting the operator is polite.
 ATTRIBUTION: Final = "Data: nextbike GmbH, CC0-1.0"
 
 # User-Agent header sent on every outbound request. Identifying ourselves
 # beyond HA's default clientsession UA lets nextbike traffic-shape or
 # reach out to *this* integration specifically rather than blanket-blocking
 # the HA UA for everyone. HA convention: "HomeAssistant/{ver} {slug}/{ver}".
-# Matches the same scheme used by wiener_linien_austria and tankstellen_austria.
 # The trailing "(+<repo-url>)" comment follows RFC-9110 product-token-comment
 # convention so the upstream operator has a direct contact point for abuse /
 # coordination without having to find the repo by guessing.
@@ -63,8 +51,8 @@ USER_AGENT: Final = (
 # manifest is the single source of truth. ``src/const.ts`` carries the
 # same string as the bundle's compile-time constant; a manifest-only
 # bump that forgets the TS side trips ``tests/test_card_version.py``.
-# The drift it guards against would otherwise put HA into a reload-
-# banner loop (banner → reload → same JS → banner).
+# With the bundle's string behind, the card's version banner asks every
+# user to reload and stays after they did.
 CARD_VERSION: Final = INTEGRATION_VERSION
 CARD_URL: Final = "/nextbike_austria/nextbike-austria-card.js"
 CARD_FILENAME: Final = "nextbike-austria-card.js"
@@ -83,8 +71,8 @@ MAX_POLL_SECONDS: Final = (
 
 # Exponential-backoff cap for consecutive `_async_update_data` failures.
 # Cap at 1 h: bike data is real-time-sensitive (a station empties in
-# minutes, a refill happens in seconds), so a 12-h-style cap (like
-# tankstellen) would be useless — the integration is effectively offline
+# minutes, a refill happens in seconds), so a cap of many hours
+# would be useless — the integration is effectively offline
 # during a multi-hour GBFS outage anyway. 1 h gives enough back-off to
 # avoid hammering a flapping CDN while still recovering quickly when the
 # feed returns. First failure stays at the user-configured cadence
@@ -113,7 +101,8 @@ BATTERY_FETCH_TTL_SECONDS: Final = 1200
 # Every refetch is a full body (~11 KB gzipped for Wien): the feed
 # regenerates its Last-Modified each minute, so no 304 can soften it (see
 # the measurement block below). 6 h drops the steady-state profile from
-# 2 requests/min to 1 request/min + 4 requests/day per system.
+# 2 requests/min to 1 request/min + 8 requests/day per system (this feed
+# and the vehicle types, which run on the same clock).
 #
 # Staleness is bounded independently of this TTL: `async_fetch` forces an
 # out-of-band refresh whenever the status feed reports a station id the
@@ -169,8 +158,8 @@ SYSTEM_IDS: Final = tuple(s["id"] for s in AUSTRIAN_SYSTEMS)
 
 
 # Vehicle-type heuristic. GBFS 2.3 reports `propulsion_type` per vehicle
-# type; we treat anything non-"human" as an e-bike for our "e-bikes
-# available" sensor. The exact propulsion strings nextbike uses:
+# type; the "e-bikes available" sensor counts the two electric ones. The
+# exact propulsion strings nextbike uses:
 #   - "human"           → regular pedal bike
 #   - "electric_assist" → pedelec (most common e-bike here)
 #   - "electric"        → throttle-only (rare in AT)

@@ -5,11 +5,14 @@ from __future__ import annotations
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
+import pytest
 import voluptuous as vol
 from homeassistant import config_entries
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_SCAN_INTERVAL
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.nextbike_austria.const import (
     CONF_SEARCH_QUERY,
@@ -21,6 +24,7 @@ from custom_components.nextbike_austria.const import (
 )
 
 from ._fakes import CtxResp, FakeClient
+from .conftest import BASE_ENTRY_DATA
 
 # Small synthetic catalogue — two distinct names so the search logic has
 # something to discriminate between. Enough to exercise the whole flow
@@ -271,6 +275,46 @@ async def test_options_flow_persists_track_e_bike_range(
     assert refreshed.options[CONF_TRACK_E_BIKE_RANGE] is True
 
 
+@pytest.mark.parametrize("changed", [True, False])
+@pytest.mark.parametrize("setup_failed", [False, True])
+async def test_saved_options_reload_the_station_once(
+    hass: HomeAssistant, setup_failed: bool, changed: bool
+) -> None:
+    """Saving starts the station again, also after a setup that had failed."""
+    options = {CONF_SCAN_INTERVAL: 60, CONF_TRACK_E_BIKE_RANGE: False}
+    entry = MockConfigEntry(domain=DOMAIN, data=BASE_ENTRY_DATA, options=options)
+    entry.add_to_hass(hass)
+    client = FakeClient()
+    if not setup_failed:
+        client.set_stations({"68577989": _station_snapshot()})
+    with patch(
+        "custom_components.nextbike_austria.coordinator._get_shared_client",
+        return_value=client,
+    ):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        assert entry.state is (
+            ConfigEntryState.SETUP_RETRY if setup_failed else ConfigEntryState.LOADED
+        )
+        client.set_stations({"68577989": _station_snapshot()})
+
+        flow = await hass.config_entries.options.async_init(entry.entry_id)
+        with patch.object(
+            hass.config_entries,
+            "async_reload",
+            wraps=hass.config_entries.async_reload,
+        ) as reload_entry:
+            result = await hass.config_entries.options.async_configure(
+                flow["flow_id"], {**options, CONF_TRACK_E_BIKE_RANGE: changed}
+            )
+            await hass.async_block_till_done()
+
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    assert reload_entry.call_count == 1
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.options[CONF_TRACK_E_BIKE_RANGE] is changed
+
+
 async def test_search_again_returns_to_search_step(hass: HomeAssistant) -> None:
     """Picking the ``__search_again__`` sentinel re-enters the search step."""
     with _patch_fetch():
@@ -396,7 +440,7 @@ def test_match_stations_prefix_beats_substring() -> None:
     from custom_components.nextbike_austria.config_flow import _match_stations
 
     stations = [
-        {"station_id": "1", "name": "OperNring"},  # substring match
+        {"station_id": "1", "name": "Alte Staatsoper"},  # substring match
         {"station_id": "2", "name": "Oper / Karlsplatz"},  # prefix match
         {"station_id": "3", "name": ""},  # skipped (empty name)
     ]

@@ -16,9 +16,10 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.nextbike_austria import (
     _websocket_card_version,
@@ -83,11 +84,8 @@ async def test_websocket_card_version_returns_const(hass: HomeAssistant) -> None
     """The WebSocket command echoes the bundled card version.
 
     Calls the underlying coroutine via ``__wrapped__`` (set by
-    ``functools.wraps`` inside ``websocket_api.async_response``) so we
-    avoid spinning up the http + websocket_api stack in a unit test —
-    that stack registers the ``_run_safe_shutdown_loop`` daemon thread
-    that p-h-c-c's ``verify_cleanup`` fixture treats as a leak on some
-    versions, turning a passing test into a teardown ERROR on CI.
+    ``functools.wraps`` inside ``websocket_api.async_response``), so the
+    test needs no http and websocket_api stack.
     """
     connection = MagicMock()
     msg = {"id": 42, "type": "nextbike_austria/card_version"}
@@ -104,8 +102,6 @@ async def test_websocket_card_version_returns_const(hass: HomeAssistant) -> None
 
 async def test_async_unload_entry_returns_true(hass: HomeAssistant) -> None:
     """Setup → unload leaves the entry NOT_LOADED, no exceptions."""
-    from homeassistant.config_entries import ConfigEntryState
-
     entry = _make_entry()
     entry.add_to_hass(hass)
 
@@ -141,6 +137,75 @@ async def test_unload_drops_shared_client_when_last_entry_for_system(
         await hass.async_block_till_done()
 
     assert "nextbike_wr" not in hass.data.get(DOMAIN, {}).get("systems", {})
+
+
+def _add_two_stations(
+    hass: HomeAssistant, *, second_answers: bool = True
+) -> tuple[MockConfigEntry, MockConfigEntry, FakeClient]:
+    """Two stations of one system and the client they share."""
+    entry = _make_entry()
+    entry.add_to_hass(hass)
+    other = _make_entry(station_id="68586882", station_name="Hauptbahnhof S U")
+    other.add_to_hass(hass)
+    client = FakeClient()
+    client.set_stations(
+        {
+            "68577989": _STATION_SNAPSHOT,
+            **({"68586882": _STATION_SNAPSHOT} if second_answers else {}),
+        }
+    )
+    return entry, other, client
+
+
+@pytest.mark.parametrize("sibling", ["retrying", "disabled", "unloaded"])
+async def test_unload_with_a_sibling_that_is_not_running(
+    hass: HomeAssistant, sibling: str
+) -> None:
+    """A station that isn't running doesn't keep another one from unloading.
+
+    Home Assistant sets ``runtime_data`` during setup only and deletes it on
+    unload, so reading it from such an entry raises.
+    """
+    entry, other, client = _add_two_stations(hass, second_answers=sibling != "retrying")
+    with patch(
+        "custom_components.nextbike_austria.coordinator._get_shared_client",
+        return_value=client,
+    ):
+        # Setting up one entry loads the integration, and with it the other.
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        hass.data[DOMAIN]["systems"] = {"nextbike_wr": client}
+        if sibling == "disabled":
+            await hass.config_entries.async_set_disabled_by(
+                other.entry_id, ConfigEntryDisabler.USER
+            )
+        elif sibling == "unloaded":
+            assert await hass.config_entries.async_unload(other.entry_id)
+        assert other.state is not ConfigEntryState.LOADED
+
+        assert await hass.config_entries.async_unload(entry.entry_id)
+
+    assert entry.state is ConfigEntryState.NOT_LOADED
+    assert hass.data[DOMAIN]["systems"] == {}
+
+
+async def test_unload_keeps_the_shared_client_for_a_running_sibling(
+    hass: HomeAssistant,
+) -> None:
+    """The client stays while another station of the system still uses it."""
+    entry, other, client = _add_two_stations(hass)
+    with patch(
+        "custom_components.nextbike_austria.coordinator._get_shared_client",
+        return_value=client,
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        assert other.state is ConfigEntryState.LOADED
+        hass.data[DOMAIN]["systems"] = {"nextbike_wr": client}
+
+        assert await hass.config_entries.async_unload(entry.entry_id)
+
+    assert hass.data[DOMAIN]["systems"] == {"nextbike_wr": client}
 
 
 # ---------------------------------------------------------------------
@@ -211,18 +276,12 @@ async def test_setup_uses_no_deprecated_ha_api(
 ) -> None:
     """HA reports deprecated API use to the logger, not via warnings.
 
-    `frame.report_usage` logs through `_LOGGER.warning`
-    (homeassistant/helpers/frame.py:393) and never calls `warnings.warn`,
-    so pytest.ini's `error::DeprecationWarning` cannot see it.
+    `frame.report_usage` logs and never calls `warnings.warn`, so
+    pytest.ini's `error::DeprecationWarning` cannot see it.
 
-    Superseded as a *net* on 2026-08-29 by the `no_deprecated_ha_api`
-    autouse fixture in conftest.py, which makes this assertion after every
-    test and matches both of HA's message shapes — where this one sees only
-    "Detected that custom integration ...", the lenient tier that misses any
-    deprecated call made from a test file. Kept deliberately: it exercises a
-    full entry setup, and a named test states the intent where an autouse
-    fixture is easy to miss. The fixture is the real coverage; this is a
-    readable anchor for it.
+    The `no_deprecated_ha_api` fixture in conftest.py checks this after
+    every test, for both of HA's message shapes; this one names the intent
+    for a full entry setup.
     """
     caplog.set_level(logging.WARNING)
     entry = _make_entry()

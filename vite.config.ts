@@ -8,6 +8,8 @@
 // regression.
 import { defineConfig } from "vite-plus";
 
+import stripCssComments from "./scripts/strip-css-comments.mjs";
+
 // MUST be a legal comment — `/*! ... */` — not `//`. The minifier strips
 // ordinary comments including a `//` banner, silently. `comments: { legal:
 // true }` below is the other half of the same requirement.
@@ -16,9 +18,12 @@ const banner =
 
 // Dev vs prod comes from Vite's mode, not from a watch env var: `npm run dev`
 // passes `--mode development`, a plain `vp build` is production.
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ command, mode }) => {
   const dev = mode === "development";
   return {
+    // Lit css templates are string data to the minifier, so their comments
+    // and indentation would ship. Production builds only.
+    plugins: [command === "build" && !dev && stripCssComments()].filter(Boolean),
     build: {
       // Library mode: one ES module, no index.html, no hashed file name.
       lib: {
@@ -41,9 +46,9 @@ export default defineConfig(({ mode }) => {
           comments: { legal: true },
           // Set on the Rolldown output, not `build.minify`: Vite's library
           // mode skips whitespace minification for ES output, so that alone
-          // ships 82 kB instead of 73 kB. Keep console.* (dropConsole: false):
-          // the cards' console calls are their only client-side failure
-          // signal, and the console.info banner shows which bundle loaded.
+          // ships the bundle with its whitespace. dropConsole stays off: it
+          // is all or nothing, and would silently remove a console call that
+          // reports a caught error.
           minify: dev ? false : { compress: { dropConsole: false }, mangle: true, codegen: true },
         },
       },
@@ -52,8 +57,8 @@ export default defineConfig(({ mode }) => {
       // Leave Lit html/css templates alone. Formatting them rewrites the
       // whitespace inside rendered elements, which changes the DOM.
       embeddedLanguageFormatting: "off",
-      // Format the card source only. The bundle is build output; Markdown,
-      // YAML and TOML keep their hand formatting.
+      // The bundle and the snapshots are generated; Markdown, TOML and the
+      // workflows keep their hand formatting.
       ignorePatterns: [
         "custom_components/**",
         "**/*.md",
@@ -90,8 +95,8 @@ export default defineConfig(({ mode }) => {
         // expect(value, message) is Vitest API; the rule's default of one
         // argument is Jest's.
         "vitest/valid-expect": ["error", { maxArgs: 2 }],
-        // On by default with the plugin; wants a type on every vi.fn().
-        // About 60 untyped mocks across the portfolio, no bug behind any.
+        // On by default with the plugin; wants a type on every vi.fn(),
+        // which finds no bugs here.
         "vitest/require-mock-type-parameters": "off",
       },
       // typeCheck makes `vp check` report tsc's errors (strict tsconfig

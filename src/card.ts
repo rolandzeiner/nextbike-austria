@@ -8,9 +8,8 @@ import {
 } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 
-import { CARD_VERSION } from "./const";
+import { CARD_VERSION, DOMAIN } from "./const";
 import { t } from "./localize/localize";
-import { checkCardVersionWS, renderVersionBanner } from "./shared-render";
 import { cardStyles } from "./card-styles";
 import type {
   BatteryEntry,
@@ -35,10 +34,12 @@ import {
   rackInputs,
   rackLayout,
   stationMapUrl,
+  stationSensors,
   stripeEdge,
   systemAccent,
   systemLabel,
 } from "./utils";
+import { versionBanner } from "./version-banner";
 
 // Eagerly register the editor. The bundle is one file (codeSplitting:
 // false), so the editor code is in it anyway — registering here guarantees
@@ -54,8 +55,8 @@ export class NextbikeAustriaCard extends LitElement {
    *  the add-card picker. Reflected so card-styles.ts can fill only a cell.
    *  Not the `layout` config key, which picks stacked or tabbed stations. */
   @property({ reflect: true }) public layout?: string;
-  /** Set by HA on the edit-card dialog's live preview. The version banner
-   *  stays out of it: its Reload would throw away the unsaved edit. */
+  /** Set by HA on the edit-card dialog's live preview; the version banner
+   *  reads it and stays out. */
   @property({ type: Boolean }) public preview = false;
 
   @state() private _config: NextbikeAustriaCardConfig = {
@@ -63,11 +64,8 @@ export class NextbikeAustriaCard extends LitElement {
     entities: [],
   };
   @state() private _activeTab = 0;
-  @state() private _versionMismatch: string | null = null;
-  @state() private _tickKey = 0;
 
   private _tickTimer: ReturnType<typeof setInterval> | null = null;
-  private _versionChecked = false;
 
   public setConfig(config: Partial<NextbikeAustriaCardConfig> | null | undefined): void {
     if (config === null || typeof config !== "object" || Array.isArray(config)) {
@@ -79,15 +77,12 @@ export class NextbikeAustriaCard extends LitElement {
   public override connectedCallback(): void {
     super.connectedCallback();
     // Tick once a minute so the "updated N min ago" label stays honest
-    // between coordinator polls. Bumping _tickKey is enough to trigger
-    // a re-render via shouldUpdate. This is a data refresh, not a
-    // visual animation, so WCAG 2.3.3 prefers-reduced-motion does not
-    // apply — the relative-time label must stay accurate regardless of
-    // the user's motion preference.
+    // between coordinator polls. This is a data refresh, not a visual
+    // animation, so WCAG 2.3.3 prefers-reduced-motion does not apply —
+    // the relative-time label must stay accurate regardless of the
+    // user's motion preference.
     if (!this._tickTimer) {
-      this._tickTimer = setInterval(() => {
-        this._tickKey++;
-      }, 60_000);
+      this._tickTimer = setInterval(() => this.requestUpdate(), 60_000);
     }
   }
 
@@ -103,13 +98,7 @@ export class NextbikeAustriaCard extends LitElement {
     // Drop the per-render memo BEFORE Lit calls render() so each cycle
     // recomputes `_resolveEntities()` exactly once and shares the result
     // between this hook and render; shouldUpdate bypasses the memo.
-    // Without this, `findNextbikeEntities` walks `hass.states` 3× per
-    // render.
     this._resolvedEntitiesMemo = null;
-    if (changed.has("hass") && this.hass && !this._versionChecked) {
-      this._versionChecked = true;
-      void this._checkCardVersion();
-    }
     // Bounds-fix the active tab BEFORE render() runs. Mutating @state
     // inside render() schedules a redundant Lit cycle and triggers
     // dev-mode warnings.
@@ -131,13 +120,9 @@ export class NextbikeAustriaCard extends LitElement {
   // user's HA install. We only care when the entities we render moved.
   protected override shouldUpdate(changed: PropertyValues): boolean {
     if (!this._config) return false;
-    if (
-      changed.has("_config") ||
-      changed.has("_activeTab") ||
-      changed.has("_versionMismatch") ||
-      changed.has("_tickKey") ||
-      changed.has("preview")
-    ) {
+    // The minute tick: requestUpdate() without a property names no change.
+    if (changed.size === 0) return true;
+    if (changed.has("_config") || changed.has("_activeTab") || changed.has("preview")) {
       return true;
     }
     // Lit reflects attributes inside update(), so returning false here in
@@ -151,6 +136,9 @@ export class NextbikeAustriaCard extends LitElement {
     // A language switch changes no entity state; without this the card keeps
     // the old language until its sensor next updates.
     if (oldHass.language !== this.hass.language) return true;
+    // The entity registry can load after the first render, and it says which
+    // sensor stands for a station.
+    if (oldHass.entities !== this.hass.entities) return true;
     // memoize=false: this pre-cycle call must neither read nor seed the
     // render-scoped memo. shouldUpdate can return false (no willUpdate,
     // no memo-clear), so a value seeded here would outlive its cycle.
@@ -163,7 +151,7 @@ export class NextbikeAustriaCard extends LitElement {
   public getCardSize(): number {
     // Size from the resolved station list — entities filtered to those
     // that actually exist, plus the single-station auto-detect fallback
-    // — so the masonry height contract matches what render() paints.
+    // — so the masonry height matches what the stacked layout paints.
     // Before the first hass arrives, fall back to the configured count.
     const n = this.hass ? this._resolveEntities().length || 1 : this._config.entities.length || 1;
     return Math.min(12, 3 + n * 3);
@@ -195,14 +183,6 @@ export class NextbikeAustriaCard extends LitElement {
     return { entities: first ? [{ entity: first }] : [] };
   }
 
-  private async _checkCardVersion(): Promise<void> {
-    this._versionMismatch = await checkCardVersionWS(
-      this.hass,
-      "nextbike_austria/card_version",
-      CARD_VERSION,
-    );
-  }
-
   private _t(key: string): string {
     return t(this.hass, key);
   }
@@ -222,9 +202,10 @@ export class NextbikeAustriaCard extends LitElement {
     if (useMemo && this._resolvedEntitiesMemo !== null) {
       return this._resolvedEntitiesMemo;
     }
-    const picked = Array.isArray(this._config?.entities)
-      ? this._config.entities.filter((s) => hass?.states[s.entity])
-      : [];
+    // A picked docks or e-bikes sensor stands for its station.
+    const picked = stationSensors(hass, this._config.entities)
+      .filter((entity) => hass?.states[entity])
+      .map((entity) => ({ entity }));
     let result: NextbikeStationEntry[];
     if (picked.length) {
       result = picked;
@@ -251,8 +232,7 @@ export class NextbikeAustriaCard extends LitElement {
       "Data: nextbike GmbH, CC0-1.0";
 
     // Tabs live outside `.wrap` so they're flush with ha-card's edges
-    // and sit at the very top — matches the tankstellen card's layout
-    // without negative-margin hacks on `.tabs`.
+    // and sit at the very top, without negative margins on `.tabs`.
     let content: TemplateResult | TemplateResult[];
     if (!stations.length) {
       content = this._renderEmpty();
@@ -267,9 +247,14 @@ export class NextbikeAustriaCard extends LitElement {
 
     return html`
       <ha-card>
+        ${versionBanner(this.hass, {
+          domain: DOMAIN,
+          version: CARD_VERSION,
+          name: "Nextbike Austria",
+          preview: this.preview,
+        })}
         ${useTabs ? this._renderTabs(stations) : nothing}
         <div class="wrap">
-          ${renderVersionBanner(this.preview ? null : this._versionMismatch, (k) => this._t(k))}
           ${this._renderMissing()}
           ${content}
           ${this._config.hide_attribution ? nothing : html`<div class="attr">${attribution}</div>`}
@@ -321,7 +306,7 @@ export class NextbikeAustriaCard extends LitElement {
               class="tab ${selected ? "active" : ""}"
               aria-selected=${selected ? "true" : "false"}
               tabindex=${selected ? "0" : "-1"}
-              @click=${() => this._setActiveTab(i)}
+              @click=${(ev: MouseEvent) => this._onTabClick(ev, i)}
               @keydown=${(ev: KeyboardEvent) => this._onTabKeydown(ev, i, stations.length)}
             >
               ${isStationName ? html`<span lang="de">${label}</span>` : label}
@@ -336,6 +321,18 @@ export class NextbikeAustriaCard extends LitElement {
     if (Number.isFinite(i) && i !== this._activeTab) {
       this._activeTab = i;
     }
+  }
+
+  private _onTabClick(ev: MouseEvent, i: number): void {
+    this._setActiveTab(i);
+    this._showTab(ev.currentTarget as HTMLElement);
+  }
+
+  // Centred, so the next name comes into view as well: without a visible
+  // scrollbar, clicking through is how a mouse gets along the strip. For the
+  // keyboard, focus alone leaves a tab as wide as the strip half outside.
+  private _showTab(tab: HTMLElement): void {
+    tab.scrollIntoView({ block: "nearest", inline: "center" });
   }
 
   private _onTabKeydown(ev: KeyboardEvent, index: number, count: number): void {
@@ -360,7 +357,10 @@ export class NextbikeAustriaCard extends LitElement {
     this._setActiveTab(next);
     void this.updateComplete.then(() => {
       const tabs = this.shadowRoot?.querySelectorAll<HTMLButtonElement>('.tabs [role="tab"]');
-      tabs?.[next]?.focus();
+      const tab = tabs?.[next];
+      if (!tab) return;
+      tab.focus();
+      this._showTab(tab);
     });
   }
 

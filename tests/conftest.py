@@ -8,7 +8,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from homeassistant.const import CONF_SCAN_INTERVAL
-from pytest_homeassistant_custom_component.syrupy import HomeAssistantSnapshotExtension
+from pytest_homeassistant.syrupy import HomeAssistantSnapshotExtension
 from syrupy.assertion import SnapshotAssertion
 
 from custom_components.nextbike_austria.const import (
@@ -17,11 +17,8 @@ from custom_components.nextbike_austria.const import (
     CONF_SYSTEM_ID,
 )
 
-pytest_plugins = "pytest_homeassistant_custom_component"
-
-# Canonical entry-data shape — Hoher Markt in Wien. Tests that need a
-# different station (e.g. test_sensor.py's Hauptbahnhof) splat overrides
-# via ``{**BASE_ENTRY_DATA, ...}`` rather than redeclaring the dict.
+# Canonical entry-data shape — Hoher Markt in Wien. Tests that need other
+# values splat overrides via ``{**BASE_ENTRY_DATA, ...}``.
 BASE_ENTRY_DATA: dict[str, Any] = {
     CONF_SYSTEM_ID: "nextbike_wr",
     CONF_STATION_ID: "68577989",
@@ -36,13 +33,8 @@ def station_snapshot(
 ) -> dict[str, Any]:
     """Build a representative merged station_information+station_status row.
 
-    Three test modules need the same Hoher Markt baseline (init,
-    diagnostics, coordinator); they were all carrying private copies
-    that drifted on lat/lon and last_reported. This factory is the
-    single source — tests that need lat/lon redaction coverage splat
-    `lat=..., lon=...` overrides; coordinator tests pass a different
-    `station_id`. Sensor tests stay local since they need a different
-    station + entity-id slug.
+    Pass overrides for other values, such as `lat` and `lon` where
+    redaction matters.
     """
     snap: dict[str, Any] = {
         "station_id": station_id,
@@ -85,9 +77,8 @@ def _trip_session(*args: Any, **kwargs: Any) -> MagicMock:
     Tests that legitimately need to exercise an HTTP path must override
     ``async_get_clientsession`` themselves (via a nested ``patch`` or by
     assigning ``client._session``). Anything else means production code
-    is escaping to a fake that doesn't behave like ``aiohttp`` — the
-    previous fixture made that look like a pass-with-warnings, so this
-    sentinel turns the leak into a failure at the moment of use.
+    is escaping to a fake that doesn't behave like ``aiohttp``; this
+    turns the leak into a failure at the moment of use.
     """
     sentinel = MagicMock(name="UNPATCHED_SESSION")
 
@@ -128,8 +119,7 @@ def no_deprecated_ha_api(
 ) -> Generator[None]:
     """Fail any test that trips Home Assistant's deprecation channel.
 
-    `frame.report_usage` logs through `_LOGGER.warning` and never calls
-    `warnings.warn`, so `pytest.ini`'s `error::DeprecationWarning` filter
+    `frame.report_usage` logs and never calls `warnings.warn`, so `pytest.ini`'s `error::DeprecationWarning` filter
     cannot see it. This is that filter's counterpart for HA's own channel,
     and it runs on every test rather than on one.
 
@@ -144,12 +134,9 @@ def no_deprecated_ha_api(
       *test* file. Governed by `core_behavior`, the strictest tier, and so
       the first to turn a warning into a `RuntimeError`.
 
-    Watching only the first shape is what let `device_registry.async_get_device`
-    reach a hard CI failure on 2026-08-29. The deprecation had been logging
-    since HA 2026.7, but only ever from the test file, so the old single-test
-    tripwire never saw it. Catching both shapes means a deprecation fails the
-    build while it is still a warning in our tier, which makes the eventual
-    flip to ERROR a no-op.
+    Both are watched because a deprecated call made from a test file only
+    produces the second one. A deprecation then fails the build while it is
+    still a warning, before HA turns it into an error.
 
     Records are read per phase via `get_records`, not from `caplog.text`:
     pytest installs a fresh handler for each of setup/call/teardown, so by

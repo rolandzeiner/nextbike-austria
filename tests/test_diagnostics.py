@@ -6,7 +6,7 @@ import json
 from unittest.mock import patch
 
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 from syrupy.assertion import SnapshotAssertion
 
 from custom_components.nextbike_austria.const import (
@@ -20,9 +20,8 @@ from custom_components.nextbike_austria.diagnostics import (
 from ._fakes import FakeClient
 from .conftest import BASE_ENTRY_DATA, station_snapshot
 
-# Distinctive sentinel for the full-blob redaction grep — it would
-# leak into diagnostics if a future maintainer forgets to add a new
-# credential field to TO_REDACT.
+# Must not appear anywhere in the dump: catches `token` leaking by another
+# path than the entry data.
 SECRET_TOKEN = "ZZZ-NEXTBIKE-CANARY-DO-NOT-LEAK-ZZZ"
 
 # lat/lon overrides exercise the coordinate-redaction codepath — the
@@ -78,8 +77,7 @@ async def test_diagnostics_carries_attribution_and_redacts_credentials(
     assert diag["entry"]["data"][CONF_STATION_ID] == "68577989"
     # `token` was added to `data` above and must come back redacted.
     assert diag["entry"]["data"]["token"] == "**REDACTED**"
-    # Belt-and-braces: full-blob scan catches any future field that
-    # forgets to wire a new credential through TO_REDACT.
+    # The whole dump, in case the token gets out by another path.
     assert SECRET_TOKEN not in json.dumps(diag, default=str)
 
 

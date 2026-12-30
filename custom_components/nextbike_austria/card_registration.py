@@ -6,14 +6,16 @@ https://community.home-assistant.io/t/developer-guide-embedded-lovelace-card-in-
 Storage-vs-yaml detection — the LovelaceData field name varies across
 HA versions:
 
-  * HA ≤ 2026.1: ``LovelaceData.mode: str``
+  * HA 2025.2 to 2026.1: ``LovelaceData.mode: str``
     https://github.com/home-assistant/core/blob/2026.1.0/homeassistant/components/lovelace/__init__.py
   * HA ≥ 2026.2: ``LovelaceData.resource_mode: str``
     https://github.com/home-assistant/core/blob/2026.2.0/homeassistant/components/lovelace/__init__.py
 
 ``_is_storage_mode`` reads whichever attribute is present, preferring
 ``resource_mode`` when both happen to be defined — duck-typed by design
-so we don't have to track every micro-rename across HA versions.
+so we don't have to track every micro-rename across HA versions. Before
+2025.2 the data is a plain dict, which it doesn't read: the card is not
+registered there and needs a dashboard resource added by hand.
 ``resources`` itself is a
 ``ResourceYAMLCollection | ResourceStorageCollection`` union; the
 type-only import + ``cast`` below narrow it for the storage-only
@@ -23,22 +25,21 @@ existing on every HA version.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, cast
 
 from homeassistant.components.http import (  # type: ignore[attr-defined,unused-ignore]
     StaticPathConfig,
 )
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.event import async_call_later
+from homeassistant.util.hass_dict import HassKey
 
 from .const import CARD_FILENAME, CARD_URL, CARD_VERSION
 
 # Typed access to LovelaceData via the public HassKey HA exposes since
-# 2024.x. The string fallback covers HA versions that pre-date the key
-# (very old installs that would also be missing other modern API surfaces
-# we depend on, but the lookup itself shouldn't crash on import).
+# 2025.2. Without the fallback the import would fail on older versions.
 try:
     # Compound ignore covers both:
     #   - attr-defined: HA versions before LOVELACE_DATA shipped
@@ -64,13 +65,9 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-# Cap on _async_wait_for_lovelace_resources retry ticks. Each tick is 5s,
-# so 60 ticks = 5 min. Reaching the cap means Lovelace's resource loader
-# never flipped `loaded` — broken storage, YAML-mode race during reload,
-# or future Lovelace internals change. Cheaper to surface the bad state
-# with one warning than poll forever.
-_LOVELACE_LOAD_RETRY_MAX = 60
-_LOVELACE_LOAD_RETRY_INTERVAL_S = 5
+# One lock for every integration that carries this module, so the key is the
+# same in all of them. See _async_load_resources.
+_RESOURCES_LOCK: HassKey[asyncio.Lock] = HassKey("rz_lovelace_resources_lock")
 
 
 class JSModuleRegistration:
@@ -83,7 +80,7 @@ class JSModuleRegistration:
     def __init__(self, hass: HomeAssistant) -> None:
         """Initialize the registrar."""
         self.hass = hass
-        # Prefer the typed HassKey introduced in HA 2024.x — the bare
+        # Prefer the typed HassKey introduced in HA 2025.2 — the bare
         # string lookup is what HA core can rename without notice (see
         # the LovelaceData `mode` → `resource_mode` rename across
         # HA 2026.1 → 2026.2 documented in the module docstring).
@@ -95,21 +92,22 @@ class JSModuleRegistration:
     async def async_register(self) -> None:
         """Register frontend resources."""
         # `http` is a soft dependency via manifest `after_dependencies`, so
-        # it may not be loaded in the pytest env (pytest-homeassistant-custom-
-        # component does not bootstrap `http` automatically). Skip instead of
-        # crashing when absent — production installs always have it loaded.
+        # it may not be loaded in the pytest env (pytest-homeassistant does
+        # not bootstrap `http` automatically). Skip instead of crashing when
+        # absent — production installs always have it loaded.
         if getattr(self.hass, "http", None) is None:
             _LOGGER.debug("http component not available; skipping card registration")
             return
         await self._async_register_path()
         if self.lovelace is not None and self._is_storage_mode():
-            await self._async_wait_for_lovelace_resources()
+            await self._async_load_resources()
+            await self._async_register_module()
 
     def _is_storage_mode(self) -> bool:
         """Read the LovelaceData storage-vs-yaml field.
 
         The field was renamed across HA versions:
-          - HA ≤ 2026.1: ``mode``
+          - HA 2025.2 to 2026.1: ``mode``
           - HA ≥ 2026.2: ``resource_mode``
         Whichever is present, we read it; the other won't exist on
         that HA version. See the module docstring for source links.
@@ -136,38 +134,18 @@ class JSModuleRegistration:
         except RuntimeError:
             _LOGGER.debug("Path already registered: %s", CARD_URL)
 
-    async def _async_wait_for_lovelace_resources(self) -> None:
-        """Wait for Lovelace resources to load, then register the module."""
-        # Guarded by async_register(); narrow the Optional for mypy --strict.
+    async def _async_load_resources(self) -> None:
+        """Have Lovelace read its stored resource list.
+
+        HA reads it only when a client first asks for it. Waiting for that
+        gave the first page opened after an update the old ``?v=`` URL, and
+        with it the old card. HA doesn't guard the read against a second one
+        at the same time: the later one puts the stored list back over
+        whatever the first caller has changed since, hence the lock.
+        """
         assert self.lovelace is not None
-        attempts = 0
-
-        async def _check_loaded(_now: Any) -> None:
-            nonlocal attempts
-            assert self.lovelace is not None
-            if self.lovelace.resources.loaded:
-                await self._async_register_module()
-                return
-            attempts += 1
-            if attempts >= _LOVELACE_LOAD_RETRY_MAX:
-                _LOGGER.warning(
-                    "Lovelace resources never reported `loaded` after %d × %ds "
-                    "(broken storage, YAML-mode race, or Lovelace internals "
-                    "change?). Giving up — users on storage mode will need to "
-                    "reload the integration once Lovelace is back online.",
-                    _LOVELACE_LOAD_RETRY_MAX,
-                    _LOVELACE_LOAD_RETRY_INTERVAL_S,
-                )
-                return
-            _LOGGER.debug(
-                "Lovelace resources not loaded, retrying in %ds (%d/%d)",
-                _LOVELACE_LOAD_RETRY_INTERVAL_S,
-                attempts,
-                _LOVELACE_LOAD_RETRY_MAX,
-            )
-            async_call_later(self.hass, _LOVELACE_LOAD_RETRY_INTERVAL_S, _check_loaded)
-
-        await _check_loaded(0)
+        async with self.hass.data.setdefault(_RESOURCES_LOCK, asyncio.Lock()):
+            await self.lovelace.resources.async_get_info()
 
     async def _async_register_module(self) -> None:
         """Register or update the JS module resource."""

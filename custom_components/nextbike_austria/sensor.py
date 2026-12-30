@@ -216,8 +216,9 @@ class _BikesAvailableSensor(_BaseStationSensor):
         # sample lands.
         if "_vehicle_type_names" in data:
             attrs["vehicle_type_names"] = data["_vehicle_type_names"]
-        # E-bike vehicle-type ids — surfaced unconditionally so the
-        # card stops mirroring the propulsion-type resolution.
+        # E-bike vehicle-type ids, so the card doesn't have to resolve
+        # propulsion types itself. Absent while the vehicle types aren't
+        # loaded, and in systems without e-bikes.
         if "_ebike_type_ids" in data:
             attrs["e_bike_vehicle_type_ids"] = data["_ebike_type_ids"]
         return attrs
