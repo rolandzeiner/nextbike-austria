@@ -8,7 +8,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from homeassistant.const import CONF_SCAN_INTERVAL
-from pytest_homeassistant_custom_component.syrupy import HomeAssistantSnapshotExtension
+from pytest_homeassistant.syrupy import HomeAssistantSnapshotExtension
 from syrupy.assertion import SnapshotAssertion
 
 from custom_components.nextbike_austria.const import (
@@ -16,8 +16,6 @@ from custom_components.nextbike_austria.const import (
     CONF_STATION_NAME,
     CONF_SYSTEM_ID,
 )
-
-pytest_plugins = "pytest_homeassistant_custom_component"
 
 # Canonical entry-data shape — Hoher Markt in Wien. Tests that need a
 # different station (e.g. test_sensor.py's Hauptbahnhof) splat overrides
