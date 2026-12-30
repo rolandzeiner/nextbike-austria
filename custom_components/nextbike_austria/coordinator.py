@@ -195,10 +195,9 @@ class SharedSystemClient:
           re-fetch on TTL expiry.
       (c) **Last-reference cleanup ordering** in ``__init__.py``'s
           ``async_unload_entry`` — pop this client from
-          ``hass.data[DOMAIN]["systems"]`` only on the
-          ``non-zero → zero`` entry-count transition, and pop *before*
-          platform-unload so a sibling's in-flight refresh can't
-          re-create it.
+          ``hass.data[DOMAIN]["systems"]`` only when the last
+          registered coordinator leaves, and pop *before* the platforms
+          unload.
     See the portfolio-liftables reference, item 14, for the
     lift-this-pattern shape (maintainer note; not in this repo).
     """
@@ -610,10 +609,9 @@ def _get_shared_client(hass: HomeAssistant, system_id: str) -> SharedSystemClien
     """Return (and memoize) the SharedSystemClient for a system.
 
     The cache lives in ``hass.data[DOMAIN]["systems"]``. Clients are
-    cleaned up by ``__init__.py::async_unload_entry`` when the LAST
-    config entry referencing a given system unloads — multiple entries
-    for the same system share one client to collapse GBFS fetches, so
-    removal is gated on the unload of the final reference.
+    cleaned up by ``__init__.py::async_unload_entry`` when the last
+    coordinator registered on one unloads, since the entries of a system
+    share it to collapse GBFS fetches.
     """
     if system_id not in SYSTEM_IDS:
         # Defensive: the config flow should never let an unknown system

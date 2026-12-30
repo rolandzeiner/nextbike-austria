@@ -147,9 +147,8 @@ async def async_setup_entry(
 def _deregister_from_client(coordinator: NextbikeStationCoordinator) -> None:
     """Unsubscribe a coordinator from its shared client's fan-out.
 
-    Only unsubscribes — dropping the client itself from ``hass.data`` stays
-    ``async_unload_entry``'s job, which gates it on the last entry for the
-    system and orders the pop before the platform unload.
+    Covers a setup that never completed, too. Dropping the client itself from
+    ``hass.data`` stays ``async_unload_entry``'s job.
     """
     coordinator.client.unregister(coordinator.entry_id)
 
@@ -166,36 +165,15 @@ async def async_unload_entry(
 ) -> bool:
     """Unload a config entry.
 
-    Drops the per-system ``SharedSystemClient`` from ``hass.data`` only
-    when no other entries for the same system remain — multiple entries
-    for the same Austrian system share one client to collapse GBFS
-    fetches, so removing it while siblings still need it would cost a
-    fresh fetch on every poll.
-
-    Pop ordering: the shared-client slot is popped BEFORE
-    ``async_unload_platforms`` runs. Otherwise a sibling coordinator's
-    in-flight ``_async_update_data`` could complete after we pop and
-    re-create a new client through ``_get_shared_client``,
-    double-fetching for one tick.
+    The stations of one Austrian system share a ``SharedSystemClient``. It
+    leaves ``hass.data`` with the last coordinator registered on it, and
+    before the platforms unload, so an entry set up meanwhile gets a new one.
     """
-    # The about-to-be-unloaded coordinator carries the system_id we own.
-    # Guard the read: if first_refresh raised ConfigEntryNotReady, setup
-    # never assigned runtime_data, so a bare `.system_id` on a
-    # partially-set-up entry would raise AttributeError.
     coordinator = entry.runtime_data
-    if coordinator is None:
-        return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
-    system_id = coordinator.system_id
-    other_entries_for_system = [
-        e
-        for e in hass.config_entries.async_entries(DOMAIN)
-        if e.entry_id != entry.entry_id
-        and e.runtime_data is not None
-        and e.runtime_data.system_id == system_id
-    ]
-    if not other_entries_for_system:
-        systems: dict[str, Any] = hass.data.get(DOMAIN, {}).get("systems") or {}
-        systems.pop(system_id, None)
+    # Ask the client, not the other entries: ``runtime_data`` exists on a
+    # loaded entry only, and reading it from a disabled or retrying one raises.
+    if coordinator.client.unregister(coordinator.entry_id):
+        hass.data[DOMAIN].get("systems", {}).pop(coordinator.system_id, None)
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 

@@ -16,6 +16,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant.common import MockConfigEntry
@@ -104,8 +105,6 @@ async def test_websocket_card_version_returns_const(hass: HomeAssistant) -> None
 
 async def test_async_unload_entry_returns_true(hass: HomeAssistant) -> None:
     """Setup → unload leaves the entry NOT_LOADED, no exceptions."""
-    from homeassistant.config_entries import ConfigEntryState
-
     entry = _make_entry()
     entry.add_to_hass(hass)
 
@@ -141,6 +140,75 @@ async def test_unload_drops_shared_client_when_last_entry_for_system(
         await hass.async_block_till_done()
 
     assert "nextbike_wr" not in hass.data.get(DOMAIN, {}).get("systems", {})
+
+
+def _add_two_stations(
+    hass: HomeAssistant, *, second_answers: bool = True
+) -> tuple[MockConfigEntry, MockConfigEntry, FakeClient]:
+    """Two stations of one system and the client they share."""
+    entry = _make_entry()
+    entry.add_to_hass(hass)
+    other = _make_entry(station_id="68586882", station_name="Hauptbahnhof S U")
+    other.add_to_hass(hass)
+    client = FakeClient()
+    client.set_stations(
+        {
+            "68577989": _STATION_SNAPSHOT,
+            **({"68586882": _STATION_SNAPSHOT} if second_answers else {}),
+        }
+    )
+    return entry, other, client
+
+
+@pytest.mark.parametrize("sibling", ["retrying", "disabled", "unloaded"])
+async def test_unload_with_a_sibling_that_is_not_running(
+    hass: HomeAssistant, sibling: str
+) -> None:
+    """A station that isn't running doesn't keep another one from unloading.
+
+    Home Assistant sets ``runtime_data`` during setup only and deletes it on
+    unload, so reading it from such an entry raises.
+    """
+    entry, other, client = _add_two_stations(hass, second_answers=sibling != "retrying")
+    with patch(
+        "custom_components.nextbike_austria.coordinator._get_shared_client",
+        return_value=client,
+    ):
+        # Setting up one entry loads the integration, and with it the other.
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        hass.data[DOMAIN]["systems"] = {"nextbike_wr": client}
+        if sibling == "disabled":
+            await hass.config_entries.async_set_disabled_by(
+                other.entry_id, ConfigEntryDisabler.USER
+            )
+        elif sibling == "unloaded":
+            assert await hass.config_entries.async_unload(other.entry_id)
+        assert other.state is not ConfigEntryState.LOADED
+
+        assert await hass.config_entries.async_unload(entry.entry_id)
+
+    assert entry.state is ConfigEntryState.NOT_LOADED
+    assert hass.data[DOMAIN]["systems"] == {}
+
+
+async def test_unload_keeps_the_shared_client_for_a_running_sibling(
+    hass: HomeAssistant,
+) -> None:
+    """The client stays while another station of the system still uses it."""
+    entry, other, client = _add_two_stations(hass)
+    with patch(
+        "custom_components.nextbike_austria.coordinator._get_shared_client",
+        return_value=client,
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        assert other.state is ConfigEntryState.LOADED
+        hass.data[DOMAIN]["systems"] = {"nextbike_wr": client}
+
+        assert await hass.config_entries.async_unload(entry.entry_id)
+
+    assert hass.data[DOMAIN]["systems"] == {"nextbike_wr": client}
 
 
 # ---------------------------------------------------------------------
