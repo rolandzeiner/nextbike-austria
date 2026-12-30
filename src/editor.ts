@@ -105,15 +105,11 @@ export class NextbikeAustriaCardEditor extends LitElement {
    *     "name", "icon"). `hass.localize` returns "" on miss, not the
    *     lookup key, so a falsy check is the correct miss signal.
    *  2. The card's editor-namespaced bundle (`editor.<field>`).
-   *  3. Last resort: raw field name (still functional, dev sees the gap). */
-  private _computeLabel = (field: { name: string }): string => {
-    const haKey = `ui.panel.lovelace.editor.card.generic.${field.name}`;
-    const ha = this.hass?.localize?.(haKey);
-    if (ha) return ha;
-    const localised = this._t(field.name);
-    if (localised !== field.name) return localised;
-    return field.name;
-  };
+   *  3. Last resort: raw field name (still functional, dev sees the gap),
+   *     which is what `_t` returns for a key it doesn't have. */
+  private _computeLabel = (field: { name: string }): string =>
+    this.hass?.localize?.(`ui.panel.lovelace.editor.card.generic.${field.name}`) ||
+    this._t(field.name);
 
   /** Helper-text resolver. Only surfaces a helper when an
    *  `editor.<field>_helper` key actually exists in the bundle —

@@ -302,6 +302,18 @@ describe("editor", () => {
     expect(form.schema[0]!.selector!.entity!.include_entities).toEqual(["sensor.nb_a"]);
   });
 
+  it("labels a field in Home Assistant's words, then in the card's own", async () => {
+    const h = hass({ "sensor.nb_a": ["3", FULL] });
+    h.localize = (key) => (key.endsWith(".generic.entities") ? "Entities" : "");
+    const editor = await mountEditor(["sensor.nb_a"], h);
+    const form = editor.shadowRoot!.querySelector("ha-form") as unknown as {
+      computeLabel: (field: { name: string }) => string;
+    };
+    expect(form.computeLabel({ name: "entities" })).toBe("Entities");
+    expect(form.computeLabel({ name: "show_rack" })).toBe("Show bike rack");
+    expect(form.computeLabel({ name: "no_such_field" })).toBe("no_such_field");
+  });
+
   it("names each picked sensor that no longer exists (WCAG 3.3.1)", async () => {
     const editor = await mountEditor(
       ["sensor.nb_a", "sensor.gone"],
