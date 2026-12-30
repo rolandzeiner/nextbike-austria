@@ -41,807 +41,624 @@ let{kind:r,metadata:i}=n,a=globalThis.litPropertyMetadata.get(i);if(a===void 0&&
 * @license
 * Copyright 2017 Google LLC
 * SPDX-License-Identifier: BSD-3-Clause
-*/function L(e){return I({...e,state:!0,attribute:!1})}var cn=`nextbike_austria`,ln=`1.5.1`,un={nextbike_wr:`#DC2026`,nextbike_la:`#004E9E`,nextbike_si:`#C8102E`,nextbike_vt:`#009D58`,nextbike_al:`#E30613`,nextbike_ka:`#FFC20E`},R={en:{no_entities_available:`No nextbike sensors found`,no_entities_unavailable:`Selected station is currently unavailable`,entity_unavailable:`Entity not available: {entity}`,unreachable:`Can't reach nextbike`,unreachable_detail:`Bike counts come back on their own once the connection works again.`,rack_summary:`Bike rack: {available} of {capacity} bikes available`,offline:`offline`,no_rental:`no rental`,no_return:`no return`,virtual_station:`virtual station`,bikes:`bikes`,bike:`bike`,docks:`docks`,dock:`dock`,ebikes:`e-bikes`,capacity:`capacity`,last_updated:`updated`,now:`just now`,seconds_ago:`{n}\xA0s ago`,minutes_ago:`{n}\xA0min ago`,hours_ago:`{n}\xA0h ago`,rent_in_app:`Rent in app`,open_map:`Map`,legend_bike:`Bike`,legend_ebike:`E-bike`,legend_empty:`Empty dock`,legend_overflow:`Overflow`,legend_reserved:`Reserved`,reserved:`Reserved`,legend_disabled:`Out of service`,disabled:`Out of service`,battery_unknown:`battery unknown`,battery_avg:`avg. charge`,overflow_more:`{n} more bikes than docks`,stations:`Stations`,editor:{entities_helper:`Pick one or more nextbike-austria sensors. Use Settings → Devices & Services to add more stations.`,entity_missing:`Sensor {entity} no longer exists. Pick a different sensor or remove it from this card's entities list.`,section_display:`Display`,layout:`Multi-station layout`,layout_helper:`Stacked shows every station in one column; Tabs adds a tab strip when two or more stations are picked.`,layout_stacked:`Stacked`,layout_tabs:`Tabs`,show_rack:`Show bike rack`,show_legend:`Show legend`,show_battery:`Show battery in e-bike slot`,show_ebikes:`Show e-bikes`,show_docks:`Show docks`,show_flags:`Show status flags`,show_timestamp:`Show timestamp`,show_rent_button:`Show app-rent link`,hide_header:`Hide header`,hide_attribution:`Hide attribution`}},de:{no_entities_available:`Keine Nextbike-Sensoren gefunden`,no_entities_unavailable:`Ausgewählte Station ist gerade nicht verfügbar`,entity_unavailable:`Entität nicht verfügbar: {entity}`,unreachable:`Keine Verbindung zu nextbike`,unreachable_detail:`Die Radzahlen erscheinen von selbst wieder, sobald die Verbindung funktioniert.`,rack_summary:`Radständer: {available} von {capacity} Rädern verfügbar`,offline:`offline`,no_rental:`keine Ausleihe`,no_return:`keine Rückgabe`,virtual_station:`virtuelle Station`,bikes:`Räder`,bike:`Rad`,docks:`Plätze`,dock:`Platz`,ebikes:`E-Bikes`,capacity:`Kapazität`,last_updated:`aktualisiert`,now:`gerade eben`,seconds_ago:`vor {n}\xA0s`,minutes_ago:`vor {n}\xA0min`,hours_ago:`vor {n}\xA0h`,rent_in_app:`In App mieten`,open_map:`Karte`,legend_bike:`Rad`,legend_ebike:`E-Bike`,legend_empty:`Freier Platz`,legend_overflow:`Überzählig`,legend_reserved:`Reserviert`,reserved:`Reserviert`,legend_disabled:`Außer Betrieb`,disabled:`Außer Betrieb`,battery_unknown:`Batterie unbekannt`,battery_avg:`Ø Akkustand`,overflow_more:`{n} Räder mehr als Plätze`,stations:`Stationen`,editor:{entities_helper:`Eine oder mehrere Nextbike-Austria-Sensoren auswählen. Über Einstellungen → Geräte & Dienste lassen sich weitere Stationen hinzufügen.`,entity_missing:`Sensor {entity} existiert nicht mehr. Wähle einen anderen Sensor oder entferne ihn aus den Entitäten dieser Karte.`,section_display:`Anzeige`,layout:`Layout für mehrere Stationen`,layout_helper:`„Gestapelt“ zeigt alle Stationen untereinander, „Reiter“ blendet ab zwei Stationen einen Reiter-Streifen ein.`,layout_stacked:`Gestapelt`,layout_tabs:`Reiter`,show_rack:`Bike-Rack anzeigen`,show_legend:`Legende anzeigen`,show_battery:`Batterie im E-Bike-Slot anzeigen`,show_ebikes:`E-Bike-Anzeige`,show_docks:`Plätze anzeigen`,show_flags:`Statussymbole anzeigen`,show_timestamp:`Zeitstempel anzeigen`,show_rent_button:`App-Mietlink anzeigen`,hide_header:`Kopfzeile ausblenden`,hide_attribution:`Datenquelle ausblenden`}}};function dn(e){return(e?.language||`en`).startsWith(`de`)?`de`:`en`}function z(e,t){let n=e;for(let e of t){if(typeof n!=`object`||!n)return;let t=n[e];if(t===void 0)return;n=t}return typeof n==`string`?n:void 0}function er(e,t){return z(R[dn(e)]??R.en,[t])??z(R.en,[t])??t}function tr(e,t){return z(R[dn(e)]??R.en,[`editor`,t])??z(R.en,[`editor`,t])??t}var nr=o`
-  :host {
-    /* Card responds to its own column width, not the viewport — narrow
-       dashboard columns trigger the compact layout even on wide screens.
-       The rack's slot size and gap flow from custom properties, so a
-       density tier retunes it in one place.
-
-       Font sizes are in rem against Home Assistant's 14px root (see the
-       token notes below), so 0.75rem is 10.5px, not 12px. Padding, margin
-       and gap are in px.
-
-       No color-scheme here. Home Assistant sets it on the document from
-       the active theme and the card inherits it; declaring "light dark"
-       would hand the choice to the OS setting instead, which is wrong
-       whenever the two differ. */
-    display: block;
-    container-type: inline-size;
-    container-name: nbcard;
-
-    /* Brand accent — domain-specific, no HA equivalent. */
-    --nb-accent: var(--primary-color);
-    /* E-bike amber: the rack's diagonal stripe, its legend swatch and the
-       e-bike chip. The green is the charge the legend's battery swatch
-       samples; each rack slot's own colour comes from batteryColor(). */
-    --nb-ebike-amber: #ffd740;
-    --nb-battery-sample: #2ecc71;
-    /* How much of a battery fill is its charge colour; the rest is the
-       theme's text colour. That darkens the fill on a light card and
-       lightens it on a dark one, which keeps it 3:1 from the pale empty
-       part in both (WCAG 1.4.11; worst case amber on white, 3.2:1). */
-    --nb-battery-depth: 70%;
-
-    /* Semantic state tokens layered over HA's official semantic palette
-       so theme authors can recolour the whole portfolio in one place;
-       hard-coded fallbacks for older HA versions. */
-    --nb-rt:      var(--success-color, #43a047);
-    --nb-warning: var(--warning-color, #ffa000);
-    --nb-error:   var(--error-color,   #db4437);
-    --nb-info:    var(--info-color,    #1565c0);
-
-    /* Spacing / radius / sizing — layered over the HA Design System
-       so the card moves with HA when tokens evolve. Hard-coded values
-       are the fallback for older HA versions. */
-    /* var() on a token HA does not define is not an error, it just
-       resolves to the fallback, so a wrong name leaves the card running
-       on its own literals while looking theme-aware.
-
-       Verified against the frontend's src/resources/theme/core.globals.ts:
-         --ha-space-N          4px grid, 1…20
-         --ha-font-size-*      xs 10 / s 12 / m 14 / l 16 / xl 20px.
-                               typography.globals.ts sets the root to
-                               font-size:14px, so -m is 1rem, NOT 0.875 —
-                               do the rem maths at 14px or just write px.
-         --ha-border-radius-*  sm 4 / md 8 / lg 12 / xl 16 / pill / circle
-         --ha-animation-duration-*  none 1 / instant 75 / fast 150 /
-                                    normal 250 / slow 350ms
-       There is no easing token, so easings are named directly.
-
-       Each fallback matches the token it stands in for. Adopting a new
-       --ha-* token means checking core.globals.ts first; a typo here is
-       invisible. */
-    --nb-radius-sm: var(--ha-border-radius-sm, 4px);
-    --nb-radius-md: var(--ha-border-radius-md, 8px);
-    --nb-radius-lg: var(--ha-card-border-radius, var(--ha-border-radius-lg, 12px));
-    --nb-pad-x:     var(--ha-space-4, 16px);
-    --nb-pad-y:     var(--ha-space-3, 12px);
-    --nb-row-gap:   var(--ha-space-3, 12px);
-    --nb-slot-size: 18px;
-    --nb-slot-height: 22px;
-    --nb-slot-radius: 4px;
-    --nb-slot-gap: 4px;
-    --nb-tile-size: 40px;
-  }
-  /* Fill the grid cell the dashboard gave us.
-     A sections view puts a fixed pixel height on the cell WRAPPER whenever
-     the card's rows are numeric -- which a user also causes by dragging the
-     row handle, since a stored grid_options overrides what getGridOptions()
-     returns -- and styles nothing inside that wrapper.
-     :host is display: block, so IT is the containing block for ha-card, and
-     a percentage height against a containing block whose own height is auto
-     computes to auto. Without this rule ha-card therefore sizes to its
-     content, overflows a cell too short for it, and is painted over the card
-     underneath. Taking the cell's height here is what gives ha-card's 100%
-     something to resolve against.
-     Gated on the layout HA sets on the card: "grid" in a sections view and
-     its edit dialog, "panel" in a panel view. The add-card picker sets none
-     and centres each preview in a tile as tall as the tallest one in its
-     row; an ungated 100% resolved against that tile and stretched the card. */
-  :host([layout="grid"]),
-  :host([layout="panel"]) {
-    block-size: 100%;
-  }
-  /* Resolves against the height :host just took from the cell, so
-     overflow: hidden clips inside the card rather than the card spilling
-     past its own cell. The two declarations only work as a pair: core cards
-     that set this one alone leave :host at its default inline display, where
-     the cell wrapper is ha-card's containing block instead. */
-  :host([layout="grid"]) ha-card,
-  :host([layout="panel"]) ha-card {
-    block-size: 100%;
-  }
-  ha-card {
-    overflow: hidden;
-    /* A column, so in a cell shorter than the content the tabs keep their
-       place and .wrap scrolls instead of being cut off. In an auto-height
-       cell it stacks exactly as a block would. */
-    display: flex;
-    flex-direction: column;
-  }
-  .wrap {
-    padding: var(--nb-pad-y) var(--nb-pad-x);
-    display: flex;
-    flex-direction: column;
-    gap: var(--nb-row-gap);
-    min-block-size: 0;
-    overflow-y: auto;
-  }
-
-  /* ── Tabs ───────────────────────────────────────────────────────── */
-  .tabs {
-    /* .tabs is a direct child of ha-card (NOT inside .wrap), so it sits
-       flush with the card edges with no negative-margin escape. .wrap's
-       own top padding provides breathing room to the first station. */
-    display: flex;
-    flex-shrink: 0;
-    border-bottom: 1px solid var(--divider-color, rgba(127, 127, 127, 0.18));
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .tabs::-webkit-scrollbar {
-    display: none;
-  }
-  .tab {
-    /* Fixed 44px height — meets the WCAG 2.5.5 (AAA) target size. Active
-       indicator is a 2px box-shadow so the text stays vertically
-       centred whether or not the tab is active. */
-    flex: 1;
-    min-width: 0;
-    height: 44px;
-    padding: 0 14px;
-    background: none;
-    border: none;
-    box-shadow: inset 0 -2px 0 transparent;
-    color: var(--secondary-text-color);
-    font-size: 0.85rem;
-    font-weight: 500;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    transition: color var(--ha-animation-duration-fast, 150ms) ease, box-shadow var(--ha-animation-duration-fast, 150ms) ease,
-      background-color var(--ha-animation-duration-fast, 150ms) ease;
-  }
-  .tab:hover {
-    color: var(--primary-text-color);
-    background: color-mix(in srgb, var(--primary-color) 6%, transparent);
-  }
-  .tab.active {
-    /* Three independent active cues: colour, weight, underline.
-       Survives any single-channel deficit (low vision, protanopia,
-       grayscale). */
-    color: var(--primary-text-color);
-    font-weight: var(--ha-font-weight-bold, 700);
-    box-shadow: inset 0 -2px 0 var(--primary-color);
-  }
-
-  /* ── Station section ────────────────────────────────────────────── */
-  .station {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
-  .station:not(:last-child) {
-    padding-bottom: 14px;
-    border-bottom: 1px solid var(--divider-color, rgba(127, 127, 127, 0.15));
-  }
-
-  /* ── Header ─────────────────────────────────────────────────────── */
-  .header {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-  .icon-tile {
-    /* HA "tile-card" vocabulary: rounded square, accent-tinted
-       background, accent-coloured icon. It gives the card its identity
-       from across the dashboard. */
-    width: var(--nb-tile-size);
-    height: var(--nb-tile-size);
-    border-radius: var(--nb-radius-md);
-    flex-shrink: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: color-mix(in srgb, var(--nb-accent) 18%, transparent);
-    color: var(--nb-accent);
-    --mdc-icon-size: 22px;
-  }
-  .header-text {
-    min-width: 0;
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-  .title {
-    /* <h2> override: nuke UA heading margins + set a strong but
-       restrained card-header type size. Semantics only. Body size
-       (--ha-font-size-m, 14px) keeps the heading aligned with the
-       linz + wiener cards on a stacked dashboard. */
-    margin: 0;
-    font-size: var(--ha-font-size-m, 14px);
-    font-weight: 600;
-    line-height: 1.25;
-    color: var(--primary-text-color);
-    /* Wraps rather than truncating: a cut-off station name at 320 px or
-       under text-spacing overrides loses content (WCAG 1.4.10 / 1.4.12). */
-    overflow-wrap: anywhere;
-  }
-  .subtitle {
-    /* <p> override. */
-    margin: 0;
-    font-size: 0.75rem;
-    color: var(--secondary-text-color);
-    font-weight: 400;
-    letter-spacing: 0.1px;
-    overflow-wrap: anywhere;
-  }
-  .icon-action {
-    /* Map link rendered as an HA-style icon button — circular, 40×40
-       touch target, hover/focus states matching native ha-icon-button. */
-    flex-shrink: 0;
-    width: 40px;
-    height: 40px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 50%;
-    color: var(--secondary-text-color);
-    text-decoration: none;
-    transition: background-color var(--ha-animation-duration-fast, 150ms) ease, color var(--ha-animation-duration-fast, 150ms) ease;
-    --mdc-icon-size: 20px;
-  }
-  .icon-action:hover {
-    background: color-mix(in srgb, var(--primary-color) 12%, transparent);
-    color: var(--primary-color);
-  }
-
-  /* ── Hero metric ────────────────────────────────────────────────── */
-  .hero {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-  }
-  .metric {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-  }
-  .metric-value {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 6px;
-    line-height: 1;
-  }
-  .metric-num {
-    font-size: 2.25rem;
-    font-weight: var(--ha-font-weight-bold, 700);
-    color: var(--primary-text-color);
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -0.5px;
-  }
-  .metric-of {
-    font-size: 1rem;
-    color: var(--secondary-text-color);
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
-  }
-  .metric-label {
-    font-size: 0.75rem;
-    color: var(--secondary-text-color);
-    font-weight: 500;
-    letter-spacing: 0.2px;
-    text-transform: uppercase;
-  }
-
-  /* ── Chips ──────────────────────────────────────────────────────── */
-  .chip-row {
-    display: inline-flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    align-items: center;
-  }
-  .chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 5px 10px;
-    border-radius: 999px;
-    font-size: 0.75rem;
-    font-weight: 600;
-    line-height: 1;
-    background: color-mix(in srgb, var(--primary-color) 14%, transparent);
-    color: var(--primary-color);
-    font-variant-numeric: tabular-nums;
-  }
-  .chip ha-icon {
-    --mdc-icon-size: 14px;
-  }
-  .chip.muted {
-    background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
-    color: var(--secondary-text-color);
-  }
-  .chip.ebike {
-    /* E-bike chip uses the same amber as the rack diagonal stripe so
-       the visual vocabulary stays consistent. */
-    background: color-mix(in srgb, var(--nb-ebike-amber) 28%, transparent);
-    color: var(--primary-text-color);
-  }
-  .chip.ebike ha-icon {
-    color: #c28a00;
-  }
-
-  /* ── Rack ───────────────────────────────────────────────────────── */
-  .rack-block {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .rack {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--nb-slot-gap);
-  }
-  .slot {
-    display: block;
-    width: var(--nb-slot-size);
-    height: var(--nb-slot-height);
-    box-sizing: border-box;
-    border-radius: var(--nb-slot-radius);
-    flex: 0 0 var(--nb-slot-size);
-    line-height: 0;
-    padding: 0;
-    margin: 0;
-  }
-  .slot.filled {
-    background: var(--nb-accent);
-    box-shadow: inset 0 -2px 0 color-mix(in srgb, #000 18%, transparent);
-  }
-  .slot.filled.ebike {
-    background: linear-gradient(
-      135deg,
-      var(--nb-accent) 0%,
-      var(--nb-accent) 55%,
-      var(--nb-stripe-edge, var(--nb-ebike-amber)) 55%,
-      var(--nb-stripe-edge, var(--nb-ebike-amber)) 62%,
-      var(--nb-ebike-amber) 62%,
-      var(--nb-ebike-amber) 100%
-    );
-  }
-  /* Battery-fill variant: vertical gradient bottom (filled) → top (empty).
-     --bat-pct and --bat-color set inline per slot. The empty portion is a
-     desaturated version of the same hue so the shape still reads as an
-     e-bike slot, with an outline so 0% remains visible. */
-  .slot.filled.ebike.battery {
-    background: linear-gradient(
-      to top,
-      color-mix(
-          in srgb,
-          var(--bat-color, var(--nb-battery-sample)) var(--nb-battery-depth),
-          var(--primary-text-color)
-        )
-        var(--bat-pct, 0%),
-      color-mix(in srgb, var(--bat-color, var(--nb-battery-sample)) 15%, transparent)
-        var(--bat-pct, 0%)
-    );
-    box-shadow: inset 0 0 0 1px
-      color-mix(in srgb, var(--bat-color, var(--nb-battery-sample)) 60%, transparent);
-  }
-  .slot.empty {
-    background: color-mix(in srgb, var(--secondary-text-color) 6%, transparent);
-    box-shadow: inset 0 0 0 1px
-      color-mix(in srgb, var(--secondary-text-color) 28%, transparent);
-  }
-  /* Reserved + disabled palettes are mirrored on .slot and
-     .legend-swatch (a single source for the colour-mix incantation
-     keeps slot + legend visually identical regardless of which one
-     gets a future tweak). The dock-internal icon sizing differs (11px
-     in slots vs 9px in legend swatches), so that bit stays per-class. */
-  :host {
-    --nb-reserved-bg: color-mix(in srgb, var(--secondary-text-color) 10%, transparent);
-    --nb-reserved-border: color-mix(in srgb, var(--secondary-text-color) 50%, transparent);
-    --nb-reserved-fg: var(--secondary-text-color);
-    --nb-disabled-bg: color-mix(in srgb, #ffa726 16%, transparent);
-    --nb-disabled-border: color-mix(in srgb, #ffa726 60%, transparent);
-    --nb-disabled-fg: #e65100;
-  }
-  .slot.reserved,
-  .slot.disabled {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .slot.reserved {
-    /* Reserved: bike present but held for another user. Neutral grey
-       lock icon — distinct from disabled (amber wrench). */
-    background: var(--nb-reserved-bg);
-    box-shadow: inset 0 0 0 1px var(--nb-reserved-border);
-    color: var(--nb-reserved-fg);
-  }
-  .slot.reserved ha-icon {
-    --mdc-icon-size: 11px;
-  }
-  .slot.disabled {
-    background: var(--nb-disabled-bg);
-    box-shadow: inset 0 0 0 1px var(--nb-disabled-border);
-    color: var(--nb-disabled-fg);
-  }
-  .slot.disabled ha-icon {
-    --mdc-icon-size: 11px;
-  }
-  .rack-note {
-    font-size: 0.7rem;
-    line-height: var(--nb-slot-height);
-    color: var(--secondary-text-color);
-    margin-left: 6px;
-    flex-shrink: 0;
-    font-variant-numeric: tabular-nums;
-    font-weight: 600;
-  }
-
-  /* ── Legend ─────────────────────────────────────────────────────── */
-  .legend {
-    /* <dl> override: nuke UA dl margins so the legend stays tight. */
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 14px;
-    margin: 0;
-    padding: 0;
-    font-size: 0.7rem;
-    color: var(--secondary-text-color);
-    /* Translated legend labels can be long ("Außer Betrieb") — allow
-       wrapping so WCAG 1.4.12 text-spacing overrides don't clip. */
-    overflow-wrap: anywhere;
-  }
-  .legend-item {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .legend dd {
-    /* <dd> default has margin-inline-start: 40px — reset. */
-    margin: 0;
-  }
-  .legend-swatch {
-    display: inline-block;
-    width: 12px;
-    height: 12px;
-    box-sizing: border-box;
-    border-radius: 3px;
-    flex: 0 0 12px;
-    line-height: 0;
-    padding: 0;
-    margin: 0;
-    vertical-align: middle;
-  }
-  /* Bike, e-bike and battery swatches mirror the rack slots above, so the
-     stylesheet is the one place their colours come from. */
-  .legend-swatch.filled {
-    background: var(--nb-accent);
-  }
-  .legend-swatch.ebike {
-    background: linear-gradient(
-      135deg,
-      var(--nb-accent) 0%,
-      var(--nb-accent) 55%,
-      var(--nb-stripe-edge, var(--nb-ebike-amber)) 55%,
-      var(--nb-stripe-edge, var(--nb-ebike-amber)) 62%,
-      var(--nb-ebike-amber) 62%,
-      var(--nb-ebike-amber) 100%
-    );
-  }
-  .legend-swatch.ebike.battery {
-    background: linear-gradient(
-      to top,
-      color-mix(in srgb, var(--nb-battery-sample) var(--nb-battery-depth), var(--primary-text-color))
-        70%,
-      color-mix(in srgb, var(--nb-battery-sample) 15%, transparent) 70%
-    );
-    outline: 1px solid color-mix(in srgb, var(--nb-battery-sample) 60%, transparent);
-    outline-offset: -1px;
-  }
-  .legend-swatch.empty {
-    background: color-mix(in srgb, var(--secondary-text-color) 6%, transparent);
-    box-shadow: inset 0 0 0 1px
-      color-mix(in srgb, var(--secondary-text-color) 28%, transparent);
-  }
-  .legend-swatch.reserved {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--nb-reserved-bg);
-    box-shadow: inset 0 0 0 1px var(--nb-reserved-border);
-    color: var(--nb-reserved-fg);
-  }
-  .legend-swatch.reserved ha-icon {
-    --mdc-icon-size: 9px;
-  }
-  .legend-swatch.disabled {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--nb-disabled-bg);
-    box-shadow: inset 0 0 0 1px var(--nb-disabled-border);
-    color: var(--nb-disabled-fg);
-  }
-  .legend-swatch.disabled ha-icon {
-    --mdc-icon-size: 9px;
-  }
-  .legend-overflow {
-    /* <dt> default is block — match the swatch inline presentation. */
-    display: inline-flex;
-    align-items: center;
-    padding: 0 5px;
-    border-radius: 3px;
-    background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
-    font-variant-numeric: tabular-nums;
-    font-weight: 600;
-    color: var(--primary-text-color);
-  }
-
-  /* ── Status flags ───────────────────────────────────────────────── */
-  .flags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .flag {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 4px 10px;
-    border-radius: 999px;
-    font-size: 0.7rem;
-    font-weight: 500;
-    background: color-mix(in srgb, var(--secondary-text-color) 10%, transparent);
-    color: var(--secondary-text-color);
-  }
-  .flag ha-icon {
-    --mdc-icon-size: 14px;
-  }
-  /* State colour on the tint and icon; the words stay in the text
-     colour, since orange and red text on their tints miss 4.5:1. */
-  .flag.warn {
-    background: color-mix(in srgb, var(--nb-warning) 16%, transparent);
-    color: var(--primary-text-color);
-  }
-  .flag.warn ha-icon {
-    color: var(--nb-warning);
-  }
-  .flag.err {
-    background: color-mix(in srgb, var(--nb-error) 16%, transparent);
-    color: var(--primary-text-color);
-  }
-  .flag.err ha-icon {
-    color: var(--nb-error);
-  }
-
-  /* ── Action footer ──────────────────────────────────────────────── */
-  .actions {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 10px;
-    min-height: 0;
-  }
-  .btn-primary {
-    /* HA-native filled-button look: filled with primary, white label,
-       full-rounded radius. 32px tall — smaller than a primary touch
-       target but still ≥24px (WCAG 2.5.8 AA minimum), and the parent
-       .actions row reserves the surrounding tap area. */
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    padding: 0 14px;
-    height: 32px;
-    border-radius: 999px;
-    background: var(--nb-accent);
-    /* Per-operator: white on the dark accents, dark on the light ones. */
-    color: var(--nb-accent-ink, var(--text-primary-color, #fff));
-    font-size: 0.75rem;
-    font-weight: 600;
-    text-decoration: none;
-    transition: filter var(--ha-animation-duration-fast, 150ms) ease, transform var(--ha-animation-duration-fast, 150ms) ease;
-    box-shadow: 0 1px 2px color-mix(in srgb, #000 12%, transparent);
-  }
-  .btn-primary:hover {
-    filter: brightness(1.08);
-  }
-  .btn-primary:active {
-    transform: translateY(1px);
-  }
-  .btn-primary ha-icon {
-    --mdc-icon-size: 16px;
-  }
-  .timestamp {
-    font-size: 0.7rem;
-    color: var(--secondary-text-color);
-    margin-left: auto;
-  }
-
-  /* ── Attribution ────────────────────────────────────────────────── */
-  .attr {
-    margin-top: 2px;
-    font-size: 0.75rem;
-    color: var(--secondary-text-color);
-    text-align: center;
-  }
-
-  /* ── Empty / unavailable state ──────────────────────────────────── */
-  .empty-state {
-    padding: 24px 0;
-    text-align: center;
-    color: var(--secondary-text-color);
-    font-size: 0.875rem;
-  }
-  /* "Can't reach nextbike": a headline the eye can find above the quieter
-     detail line. */
-  .empty-title {
-    color: var(--primary-text-color);
-    font-weight: 500;
-  }
-  .empty-detail {
-    margin-block-start: var(--ha-space-1, 4px);
-    font-size: 0.875em;
-  }
-
-  /* ── Responsive density tiers (container queries, not viewport) ──── */
-  /* Tokens are retuned on ha-card, never on :host. :host is the nbcard
-     container, and a container never matches its own query, so a :host
-     rule in here is silently dead. Everything that reads the tokens sits
-     inside ha-card.
-
-     Of the --nb-* tokens only the rack's change per tier. Padding and
-     tile size stay fixed so the header lines up with the sibling cards
-     in a stacked column. */
-  /* Compact: narrow phone columns, side-by-side dashboard panels. */
-  @container nbcard (inline-size < 360px) {
-    ha-card {
-      --nb-slot-size: 14px;
-      --nb-slot-height: 18px;
-      --nb-slot-gap: 3px;
-    }
-    .metric-num {
-      font-size: 2rem;
-    }
-    .icon-tile {
-      --mdc-icon-size: 20px;
-    }
-  }
-  /* Wide: a full sections column, sidebar. */
-  @container nbcard (inline-size > 480px) {
-    .metric-num {
-      font-size: 2.5rem;
-    }
-    .icon-tile {
-      --mdc-icon-size: 24px;
-    }
-  }
-  /* Roomy: panel mode, a section spanning columns. The larger slots wait
-     for 600px because that is where 20 of them, a common station size,
-     still fit one row; at 480px they would wrap a 20-slot rack that the
-     default slots keep on one row. */
-  @container nbcard (inline-size > 600px) {
-    ha-card {
-      --nb-slot-size: 22px;
-      --nb-slot-height: 26px;
-      --nb-slot-gap: 5px;
-    }
-  }
-
-  /* ── Accessibility primitives ───────────────────────────────────── */
-  /* Focus ring (WCAG 2.4.7 AA; 2px/3:1 also meets 2.4.13 AAA). */
-  .tab:focus-visible,
-  a:focus-visible,
-  button:focus-visible {
-    outline: 2px solid var(--primary-color);
-    outline-offset: 2px;
-    border-radius: 6px;
-  }
-  /* Filled CTA reuses the same visible ring at a tighter offset so the
-     ring doesn't break out of the rounded-pill shape. */
-  .btn-primary:focus-visible {
-    outline-offset: 3px;
-  }
-  /* The tab strip scrolls sideways, which clips it on every side, and a tab
-     fills its full height, so a ring outside the tab is cut off. Draw it
-     inside instead. */
-  .tab:focus-visible {
-    outline-offset: -2px;
-  }
-
-  /* Read by screen readers, not drawn: the words behind a visual
-     shorthand such as the rack's "+N". */
-  .visually-hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    padding: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-    border: 0;
-  }
-
-  /* Forced-colors fallback (Windows High Contrast). */
-  @media (forced-colors: active) {
-    .tab:focus-visible,
-    a:focus-visible,
-    button:focus-visible {
-      outline-color: CanvasText;
-    }
-    .icon-tile,
-    .chip,
-    .flag,
-    .btn-primary {
-      forced-color-adjust: none;
-    }
-    /* The rack draws with fills, gradients and inset shadows, and forced
-       colours drop all three: every background turns Canvas and shadows
-       vanish, leaving only the lock and wrench icons. Opt the slots and
-       their legend swatches out and redraw them in the user's palette,
-       keeping the cues that need no colour: solid for a bike, a stripe
-       for an e-bike, a fill height for its charge, an outline for a dock
-       without an available bike. */
-    .slot,
-    .legend-swatch {
-      forced-color-adjust: none;
-    }
-    .slot.filled,
-    .legend-swatch.filled {
-      background: CanvasText;
-      box-shadow: none;
-    }
-    .slot.filled.ebike,
-    .legend-swatch.ebike {
-      background: linear-gradient(
-        135deg,
-        CanvasText 0%,
-        CanvasText 55%,
-        Highlight 55%,
-        Highlight 100%
-      );
-    }
-    .slot.filled.ebike.battery {
-      background: linear-gradient(
-        to top,
-        CanvasText var(--bat-pct, 0%),
-        Canvas var(--bat-pct, 0%)
-      );
-      box-shadow: inset 0 0 0 1px CanvasText;
-    }
-    .legend-swatch.ebike.battery {
-      background: linear-gradient(to top, CanvasText 70%, Canvas 70%);
-      outline-color: CanvasText;
-    }
-    .slot.empty,
-    .legend-swatch.empty,
-    .slot.reserved,
-    .legend-swatch.reserved,
-    .slot.disabled,
-    .legend-swatch.disabled {
-      background: Canvas;
-      box-shadow: inset 0 0 0 1px CanvasText;
-      color: CanvasText;
-    }
-  }
-
-  /* Honour user motion preference (catch-all). */
-  @media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
-      animation-duration: 0.01ms !important;
-      animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
-      scroll-behavior: auto !important;
-    }
-  }
-`,rr=/* @__PURE__ */ new Set([`143`,`183`,`200`]);function ir(e){let t=e?.e_bike_vehicle_type_ids;if(Array.isArray(t)&&t.length>0){let e=t.filter(e=>typeof e==`string`&&e.length>0);if(e.length>0)return new Set(e)}return rr}function ar(e){return typeof e==`string`&&/^https?:\/\//i.test(e)?e:``}var or=`bikes_available`;function sr(e){return!e||!e.states?[]:Object.keys(e.states).filter(t=>{if(!t.startsWith(`sensor.`))return!1;let n=e.entities?.[t];if(n?.platform===`nextbike_austria`)return n.translation_key===or;let r=e.states[t];if(!r)return!1;let i=r.attributes;return!!i&&typeof i.station_id==`string`&&typeof i.system_id==`string`&&i.system_id.startsWith(`nextbike_`)&&typeof i.attribution==`string`&&i.attribution.startsWith(`Data: nextbike`)})}function cr(e){return typeof e==`string`?e.includes(`.`)?{entity:e}:null:!e||typeof e!=`object`||typeof e.entity!=`string`?null:{entity:e.entity}}function B(e){let t={...e};return typeof t.entity==`string`&&t.entity.includes(`.`)&&(Array.isArray(t.entities)&&t.entities.length!==0||(t.entities=[{entity:t.entity}])),delete t.entity,t.entities=(Array.isArray(t.entities)?t.entities:[]).map(cr).filter(e=>e!==null),t.show_rack=t.show_rack!==!1,t.show_legend=t.show_legend!==!1,t.show_ebikes=t.show_ebikes!==!1,t.show_battery=t.show_battery!==!1,t.show_docks=t.show_docks!==!1,t.show_flags=t.show_flags!==!1,t.show_timestamp=t.show_timestamp!==!1,t.show_rent_button=t.show_rent_button!==!1,t.hide_header=t.hide_header===!0,t.hide_attribution=t.hide_attribution===!0,t.layout!==`tabs`&&(t.layout=`stacked`),t}function lr(e){let t=e?.vehicle_types_available;if(!Array.isArray(t))return null;let n=ir(e),r=0;for(let e of t){if(!e||typeof e!=`object`)continue;let t=e,i=t.vehicle_type_id,a=typeof i==`string`||typeof i==`number`?String(i):``,o=t.count;n.has(a)&&typeof o==`number`&&Number.isFinite(o)&&(r+=o)}return r}function ur(e,t,n){if(!Array.isArray(e))return null;for(let r of e){let e=String(r?.vehicle_type_id??``);if(n.has(e)&&t?.[e])return t[e]}return null}function dr(e,t,n){let r=[];if(!Array.isArray(e))return r;for(let i of e){let e=String(i?.vehicle_type_id??``),a=typeof i?.count==`number`&&Number.isFinite(i.count)?i.count:0;if(n.has(e)||a<=0)continue;let o=t?.[e]||``;for(let e=0;e<a;e++)r.push(o)}return r}function ei(e){return typeof e!=`number`||!Number.isFinite(e)||e>=75?`#2ecc71`:e>=50?`#8bc34a`:e>=25?`#ffa726`:`#e53935`}function ti(e,t){let n=null;if(typeof e==`number`&&Number.isFinite(e))n=e>1e11?e/1e3:e;else if(typeof e==`string`&&e.length>0){let t=Date.parse(e);Number.isFinite(t)&&(n=t/1e3)}if(n===null)return null;let r=Math.max(0,Math.floor(Date.now()/1e3-n));return r<10?t(`now`):r<60?t(`seconds_ago`).replace(`{n}`,String(r)):r<3600?t(`minutes_ago`).replace(`{n}`,String(Math.floor(r/60))):t(`hours_ago`).replace(`{n}`,String(Math.floor(r/3600)))}function ni(e,t){let n=e?.station_display_name;if(typeof n==`string`&&n)return n;let r=e?.friendly_name;return function(e){return String(e).replace(/\s+(Bikes available|Räder verfügbar)$/,``)}(typeof r==`string`&&r?r:t)}function V(e,t){return typeof e==`number`?e:t}function ri(e){return typeof e==`number`&&Number.isFinite(e)?Math.max(0,Math.trunc(e)):0}function H(e,t){return Array.isArray(e)?e:t}function ii(e){let t=parseInt(e,10);return Number.isFinite(t)?Math.max(0,t):0}function ai(e){return un[e.system_id||``]||`var(--primary-color)`}function oi(e,t){let n=e=>{let[t=0,n=0,r=0]=[1,3,5].map(t=>parseInt(e.slice(t,t+2),16)/255).map(e=>e<=.04045?e/12.92:((e+.055)/1.055)**2.4);return .2126*t+.7152*n+.0722*r},r=n(e),i=n(t);return(Math.max(r,i)+.05)/(Math.min(r,i)+.05)}var si=`#141414`;function ci(e){return/^#[0-9a-f]{6}$/i.test(e)?oi(`#ffffff`,e)>=4.5?`#ffffff`:si:`var(--text-primary-color, #fff)`}function li(e){return e===`#141414`?si:`var(--nb-ebike-amber)`}function ui(e){return e>=95?`mdi:battery`:e<5?`mdi:battery-outline`:`mdi:battery-${Math.max(10,Math.min(90,Math.round(e/10)*10))}`}function di(e){return typeof e.system_label==`string`&&e.system_label||(e.system_id||``).replace(/^nextbike_/,``)}function ea(e){return typeof e.latitude!=`number`||typeof e.longitude!=`number`?null:ar(`https://www.google.com/maps/search/?api=1&query=${e.latitude},${e.longitude}`)||null}function ta(e,t){let n=t.vehicle_type_names;return{bikes:e,ebikes:lr(t),capacity:V(t.capacity,null),batteryPct:V(t.e_bike_avg_battery_pct,null),batterySamples:V(t.e_bike_range_samples,0),batteryList:H(t.e_bike_battery_list,null),vehicleTypesAvailable:H(t.vehicle_types_available,[]),vehicleTypeNames:n&&typeof n==`object`?n:{},ebikeIds:ir(t),reservedCount:ri(t.bikes_reserved),reservedTypes:H(t.bikes_reserved_types,[]),disabledCount:ri(t.bikes_disabled),disabledTypes:H(t.bikes_disabled_types,[])}}function na(e,t,n){let r=Math.min(e.bikes,t),i=Math.min(e.reservedCount,Math.max(0,t-r)),a=Math.min(e.disabledCount,Math.max(0,t-r-i)),o=typeof e.ebikes==`number`&&Number.isFinite(e.ebikes)&&e.ebikes>0?e.ebikes:0,s=n&&typeof e.batteryPct==`number`&&e.batterySamples>0;return{bikes:r,ebikes:Math.min(r,o),reserved:i,disabled:a,empty:t-r-i-a,overflow:Math.max(0,e.bikes-t),hasEbikes:o>0,showBattery:s,perBike:s&&Array.isArray(e.batteryList)?e.batteryList:[],ebikeFallbackType:ur(e.vehicleTypesAvailable,e.vehicleTypeNames,e.ebikeIds),classicNames:dr(e.vehicleTypesAvailable,e.vehicleTypeNames,e.ebikeIds)}}var ra=`rz-version-banner-r3`,ia={en:{update:(e,t)=>`${e} ${t} is installed. Reload the page to finish the update.`,reload:`Reload`,reloading:`Reloading…`,stuck:`The old card is still in the cache. Clear the site data for Home Assistant in your browser, or reset the frontend cache in the app settings.`,hide:`Hide`},de:{update:(e,t)=>`${e} ${t} ist installiert. Lade die Seite neu, um das Update abzuschließen.`,reload:`Neu laden`,reloading:`Wird neu geladen…`,stuck:`Die alte Karte liegt noch im Cache. Lösche im Browser die Websitedaten für Home Assistant oder setze in den App-Einstellungen den Frontend-Cache zurück.`,hide:`Ausblenden`}},aa=`M21,10.12H14.22L16.96,7.3C14.23,4.6 9.81,4.5 7.08,7.2C4.35,9.91 4.35,14.28 7.08,17C9.81,19.7 14.23,19.7 16.96,17C18.32,15.65 19,14.08 19,12.1H21C21,14.08 20.12,16.65 18.36,18.39C14.85,21.87 9.15,21.87 5.64,18.39C2.14,14.92 2.11,9.28 5.62,5.81C9.13,2.34 14.76,2.34 18.27,5.81L21,3V10.12M12.5,8V12.25L16,14.33L15.28,15.54L11,13V8H12.5Z`,oa=`M11,15H13V17H11V15M11,7H13V13H11V7M12,2C6.47,2 2,6.5 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20Z`,U=/* @__PURE__ */ new Set,W=/* @__PURE__ */ new WeakMap,sa=/* @__PURE__ */ new WeakMap,G=/* @__PURE__ */ new WeakMap,K=/* @__PURE__ */ new WeakMap,ca=/* @__PURE__ */ new WeakSet,la=/* @__PURE__ */ new Set,ua=/* @__PURE__ */ new Set,da=/* @__PURE__ */ new Set,eo={},q=`rz-version-banner:`,to=5e3,no=6e4,ro=13;function J(e){for(let t of U)t(e)}function Y(e,t){let n=e.get(t);return n||(n=/* @__PURE__ */ new Map,e.set(t,n)),n}async function io(e,t,n){let r=e.callWS;if(typeof r!=`function`)return null;let i=t=>r.call(e,{type:t});try{let r=(await i(t))?.version;if(typeof r!=`string`||r===``)return null;let a=(n?e.config:await i(`get_config`))?.state;return typeof a==`string`&&a!==`RUNNING`?void 0:r}catch{}}function X(e,t,n){let r=Y(sa,t),i=K.get(t)??0;if(r.get(n)===i||W.get(t)?.has(n))return;r.set(n,i);let a=G.get(t)?.get(n)??0;io(e,n,i===0&&a===0).then(e=>{(K.get(t)??0)===i&&(e===void 0?Y(G,t).set(n,a+1):Y(W,t).set(n,e),e===void 0&&a<ro?setTimeout(()=>{r.get(n)===i&&(r.delete(n),J({kind:`retry`,key:t,type:n}))},Math.min(to*2**a,no)):r.delete(n),J({kind:`answer`,key:t,type:n}))})}function ao(e){if(ca.has(e))return;ca.add(e);let t=e.addEventListener;typeof t==`function`&&t.call(e,`ready`,()=>{K.set(e,(K.get(e)??0)+1),W.get(e)?.clear(),G.get(e)?.clear(),J({kind:`reconnect`,key:e})})}function oo(e,t){try{return window.sessionStorage.getItem(`${q}${e}:${t}`)===`1`}catch{return!1}}function so(e,t){try{window.sessionStorage.setItem(`${q}${e}:${t}`,`1`)}catch{}}function co(e){try{let t=window.sessionStorage;for(let n=t.length-1;n>=0;--n){let r=t.key(n);r?.startsWith(q)&&r.includes(`:${e}@`)&&t.removeItem(r)}}catch{}}async function lo(){let e=(async()=>{let e=globalThis.caches;if(!e)return;let t=await e.keys();await Promise.all(t.map(t=>e.delete(t)))})().catch(()=>void 0);await Promise.race([e,new Promise(e=>setTimeout(e,2e3))]),window.location.reload()}function uo(e,t){return e.localeCompare(t,`en`,{numeric:!0})>0}function es(e){return(e?.locale?.language??e?.language??``).toLowerCase().startsWith(`de`)?`de`:`en`}var ts=class extends F{static{this.properties={domain:{attribute:!1},version:{attribute:!1},name:{attribute:!1},_answer:{state:!0},_busy:{state:!0},_lang:{state:!0}}}constructor(){super(),this._type=``,this._stage=null,this._id=``,this._speaks=``,this._onSignal=e=>{e.kind===`hide`?e.type===this._type&&this.requestUpdate():e.key===this._key&&(e.kind===`reconnect`?this._hass&&X(this._hass,e.key,this._type):e.type===this._type&&(e.kind===`retry`?this._hass&&X(this._hass,e.key,this._type):this._answer=W.get(e.key)?.get(e.type)??null))},this._onReload=()=>{!this._busy&&this._id&&(this._busy=!0,ua.add(this._id),so(`reload`,this._id),lo())},this._onHide=()=>{this._id&&(da.add(this._id),so(`hide`,this._id),J({kind:`hide`,type:this._type}))},this.domain=``,this.version=``,this.name=``,this._answer=null,this._busy=!1,this._lang=`en`}get hass(){return this._hass}set hass(e){this._hass=e;let t=es(e);t!==this._lang&&(this._lang=t),this._sync()}connectedCallback(){super.connectedCallback(),U.add(this._onSignal),this._sync()}disconnectedCallback(){super.disconnectedCallback(),U.delete(this._onSignal),this._key=void 0}_sync(){let e=this._hass;if(!e||!this.domain||!this.isConnected)return;let t=e.connection,n=typeof t==`object`&&t?t:eo,r=`${this.domain}/card_version`;if(n===this._key&&r===this._type)return;this._key=n,this._type=r,ao(n);let i=W.get(n)?.get(r);i===void 0?X(e,n,r):this._answer=i}willUpdate(e){e.has(`domain`)&&this._sync();let t=this._answer;e.has(`_answer`)&&t===this.version&&co(this._type),this._stage=this._computeStage(),this._id=this._stage&&t?`${this._type}@${t}`:``;let n=`${this._id}:${this._stage??``}`;this._id&&this._speaks!==n&&!la.has(n)&&(la.add(n),this._speaks=n),this.hidden=this._stage===null}_computeStage(){let e=this._answer;if(!e||!this._type||!uo(e,this.version))return null;let t=`${this._type}@${e}`;return da.has(t)||oo(`hide`,t)?null:!ua.has(t)&&oo(`reload`,t)?`stuck`:`update`}render(){let e=this._answer;if(!this._stage||!e)return O;let t=ia[this._lang],n=this._stage===`stuck`,r=t.reload;n?r=t.hide:this._busy&&(r=t.reloading);let i=this._speaks===`${this._id}:${this._stage}`?`alert`:O;return E`<div class=${n?`banner stuck`:`banner`} lang=${this._lang}>
+*/function L(e){return I({...e,state:!0,attribute:!1})}var cn=`nextbike_austria`,ln=`1.5.1`,un={nextbike_wr:`#DC2026`,nextbike_la:`#004E9E`,nextbike_si:`#C8102E`,nextbike_vt:`#009D58`,nextbike_al:`#E30613`,nextbike_ka:`#FFC20E`},R={en:{no_entities_available:`No nextbike sensors found`,no_entities_unavailable:`Selected station is currently unavailable`,entity_unavailable:`Entity not available: {entity}`,unreachable:`Can't reach nextbike`,unreachable_detail:`Bike counts come back on their own once the connection works again.`,rack_summary:`Bike rack: {available} of {capacity} bikes available`,offline:`offline`,no_rental:`no rental`,no_return:`no return`,virtual_station:`virtual station`,bikes:`bikes`,bike:`bike`,docks:`docks`,dock:`dock`,ebikes:`e-bikes`,capacity:`capacity`,last_updated:`updated`,now:`just now`,seconds_ago:`{n}\xA0s ago`,minutes_ago:`{n}\xA0min ago`,hours_ago:`{n}\xA0h ago`,rent_in_app:`Rent in app`,open_map:`Map`,legend_bike:`Bike`,legend_ebike:`E-bike`,legend_empty:`Empty dock`,legend_overflow:`Overflow`,legend_reserved:`Reserved`,reserved:`Reserved`,legend_disabled:`Out of service`,disabled:`Out of service`,battery_unknown:`battery unknown`,battery_avg:`avg. charge`,overflow_more:`{n} more bikes than docks`,stations:`Stations`,editor:{entities_helper:`Pick one or more nextbike-austria sensors. Use Settings → Devices & Services to add more stations.`,entity_missing:`Sensor {entity} no longer exists. Pick a different sensor or remove it from this card's entities list.`,section_display:`Display`,layout:`Multi-station layout`,layout_helper:`Stacked shows every station in one column; Tabs adds a tab strip when two or more stations are picked.`,layout_stacked:`Stacked`,layout_tabs:`Tabs`,show_rack:`Show bike rack`,show_legend:`Show legend`,show_battery:`Show battery in e-bike slot`,show_ebikes:`Show e-bikes`,show_docks:`Show docks`,show_flags:`Show status flags`,show_timestamp:`Show timestamp`,show_rent_button:`Show app-rent link`,hide_header:`Hide header`,hide_attribution:`Hide attribution`}},de:{no_entities_available:`Keine Nextbike-Sensoren gefunden`,no_entities_unavailable:`Ausgewählte Station ist gerade nicht verfügbar`,entity_unavailable:`Entität nicht verfügbar: {entity}`,unreachable:`Keine Verbindung zu nextbike`,unreachable_detail:`Die Radzahlen erscheinen von selbst wieder, sobald die Verbindung funktioniert.`,rack_summary:`Radständer: {available} von {capacity} Rädern verfügbar`,offline:`offline`,no_rental:`keine Ausleihe`,no_return:`keine Rückgabe`,virtual_station:`virtuelle Station`,bikes:`Räder`,bike:`Rad`,docks:`Plätze`,dock:`Platz`,ebikes:`E-Bikes`,capacity:`Kapazität`,last_updated:`aktualisiert`,now:`gerade eben`,seconds_ago:`vor {n}\xA0s`,minutes_ago:`vor {n}\xA0min`,hours_ago:`vor {n}\xA0h`,rent_in_app:`In App mieten`,open_map:`Karte`,legend_bike:`Rad`,legend_ebike:`E-Bike`,legend_empty:`Freier Platz`,legend_overflow:`Überzählig`,legend_reserved:`Reserviert`,reserved:`Reserviert`,legend_disabled:`Außer Betrieb`,disabled:`Außer Betrieb`,battery_unknown:`Batterie unbekannt`,battery_avg:`Ø Akkustand`,overflow_more:`{n} Räder mehr als Plätze`,stations:`Stationen`,editor:{entities_helper:`Eine oder mehrere Nextbike-Austria-Sensoren auswählen. Über Einstellungen → Geräte & Dienste lassen sich weitere Stationen hinzufügen.`,entity_missing:`Sensor {entity} existiert nicht mehr. Wähle einen anderen Sensor oder entferne ihn aus den Entitäten dieser Karte.`,section_display:`Anzeige`,layout:`Layout für mehrere Stationen`,layout_helper:`„Gestapelt“ zeigt alle Stationen untereinander, „Reiter“ blendet ab zwei Stationen einen Reiter-Streifen ein.`,layout_stacked:`Gestapelt`,layout_tabs:`Reiter`,show_rack:`Bike-Rack anzeigen`,show_legend:`Legende anzeigen`,show_battery:`Batterie im E-Bike-Slot anzeigen`,show_ebikes:`E-Bike-Anzeige`,show_docks:`Plätze anzeigen`,show_flags:`Statussymbole anzeigen`,show_timestamp:`Zeitstempel anzeigen`,show_rent_button:`App-Mietlink anzeigen`,hide_header:`Kopfzeile ausblenden`,hide_attribution:`Datenquelle ausblenden`}}};function dn(e){return(e?.language||`en`).startsWith(`de`)?`de`:`en`}function z(e,t){let n=e;for(let e of t){if(typeof n!=`object`||!n)return;let t=n[e];if(t===void 0)return;n=t}return typeof n==`string`?n:void 0}function er(e,t){return z(R[dn(e)]??R.en,[t])??z(R.en,[t])??t}function tr(e,t){return z(R[dn(e)]??R.en,[`editor`,t])??z(R.en,[`editor`,t])??t}var nr=o`:host {
+display: block;
+container-type: inline-size;
+container-name: nbcard;
+--nb-accent: var(--primary-color);
+--nb-ebike-amber: #ffd740;
+--nb-battery-sample: #2ecc71;
+--nb-battery-depth: 70%;
+--nb-rt:      var(--success-color, #43a047);
+--nb-warning: var(--warning-color, #ffa000);
+--nb-error:   var(--error-color,   #db4437);
+--nb-info:    var(--info-color,    #1565c0);
+--nb-radius-sm: var(--ha-border-radius-sm, 4px);
+--nb-radius-md: var(--ha-border-radius-md, 8px);
+--nb-radius-lg: var(--ha-card-border-radius, var(--ha-border-radius-lg, 12px));
+--nb-pad-x:     var(--ha-space-4, 16px);
+--nb-pad-y:     var(--ha-space-3, 12px);
+--nb-row-gap:   var(--ha-space-3, 12px);
+--nb-slot-size: 18px;
+--nb-slot-height: 22px;
+--nb-slot-radius: 4px;
+--nb-slot-gap: 4px;
+--nb-tile-size: 40px;
+}
+:host([layout="grid"]),
+:host([layout="panel"]) {
+block-size: 100%;
+}
+:host([layout="grid"]) ha-card,
+:host([layout="panel"]) ha-card {
+block-size: 100%;
+}
+ha-card {
+overflow: hidden;
+display: flex;
+flex-direction: column;
+}
+.wrap {
+padding: var(--nb-pad-y) var(--nb-pad-x);
+display: flex;
+flex-direction: column;
+gap: var(--nb-row-gap);
+min-block-size: 0;
+overflow-y: auto;
+}
+.tabs {
+display: flex;
+flex-shrink: 0;
+border-bottom: 1px solid var(--divider-color, rgba(127, 127, 127, 0.18));
+overflow-x: auto;
+scrollbar-width: none;
+}
+.tabs::-webkit-scrollbar {
+display: none;
+}
+.tab {
+flex: 1;
+min-width: 0;
+height: 44px;
+padding: 0 14px;
+background: none;
+border: none;
+box-shadow: inset 0 -2px 0 transparent;
+color: var(--secondary-text-color);
+font-size: 0.85rem;
+font-weight: 500;
+cursor: pointer;
+display: flex;
+align-items: center;
+justify-content: center;
+text-align: center;
+white-space: nowrap;
+overflow: hidden;
+text-overflow: ellipsis;
+transition: color var(--ha-animation-duration-fast, 150ms) ease, box-shadow var(--ha-animation-duration-fast, 150ms) ease,
+background-color var(--ha-animation-duration-fast, 150ms) ease;
+}
+.tab:hover {
+color: var(--primary-text-color);
+background: color-mix(in srgb, var(--primary-color) 6%, transparent);
+}
+.tab.active {
+color: var(--primary-text-color);
+font-weight: var(--ha-font-weight-bold, 700);
+box-shadow: inset 0 -2px 0 var(--primary-color);
+}
+.station {
+display: flex;
+flex-direction: column;
+gap: 14px;
+}
+.station:not(:last-child) {
+padding-bottom: 14px;
+border-bottom: 1px solid var(--divider-color, rgba(127, 127, 127, 0.15));
+}
+.header {
+display: flex;
+align-items: center;
+gap: 12px;
+}
+.icon-tile {
+width: var(--nb-tile-size);
+height: var(--nb-tile-size);
+border-radius: var(--nb-radius-md);
+flex-shrink: 0;
+display: inline-flex;
+align-items: center;
+justify-content: center;
+background: color-mix(in srgb, var(--nb-accent) 18%, transparent);
+color: var(--nb-accent);
+--mdc-icon-size: 22px;
+}
+.header-text {
+min-width: 0;
+flex: 1;
+display: flex;
+flex-direction: column;
+gap: 2px;
+}
+.title {
+margin: 0;
+font-size: var(--ha-font-size-m, 14px);
+font-weight: 600;
+line-height: 1.25;
+color: var(--primary-text-color);
+overflow-wrap: anywhere;
+}
+.subtitle {
+margin: 0;
+font-size: 0.75rem;
+color: var(--secondary-text-color);
+font-weight: 400;
+letter-spacing: 0.1px;
+overflow-wrap: anywhere;
+}
+.icon-action {
+flex-shrink: 0;
+width: 40px;
+height: 40px;
+display: inline-flex;
+align-items: center;
+justify-content: center;
+border-radius: 50%;
+color: var(--secondary-text-color);
+text-decoration: none;
+transition: background-color var(--ha-animation-duration-fast, 150ms) ease, color var(--ha-animation-duration-fast, 150ms) ease;
+--mdc-icon-size: 20px;
+}
+.icon-action:hover {
+background: color-mix(in srgb, var(--primary-color) 12%, transparent);
+color: var(--primary-color);
+}
+.hero {
+display: flex;
+align-items: flex-end;
+justify-content: space-between;
+gap: 12px;
+flex-wrap: wrap;
+}
+.metric {
+display: flex;
+flex-direction: column;
+gap: 2px;
+min-width: 0;
+}
+.metric-value {
+display: inline-flex;
+align-items: baseline;
+gap: 6px;
+line-height: 1;
+}
+.metric-num {
+font-size: 2.25rem;
+font-weight: var(--ha-font-weight-bold, 700);
+color: var(--primary-text-color);
+font-variant-numeric: tabular-nums;
+letter-spacing: -0.5px;
+}
+.metric-of {
+font-size: 1rem;
+color: var(--secondary-text-color);
+font-weight: 500;
+font-variant-numeric: tabular-nums;
+}
+.metric-label {
+font-size: 0.75rem;
+color: var(--secondary-text-color);
+font-weight: 500;
+letter-spacing: 0.2px;
+text-transform: uppercase;
+}
+.chip-row {
+display: inline-flex;
+flex-wrap: wrap;
+gap: 6px;
+align-items: center;
+}
+.chip {
+display: inline-flex;
+align-items: center;
+gap: 4px;
+padding: 5px 10px;
+border-radius: 999px;
+font-size: 0.75rem;
+font-weight: 600;
+line-height: 1;
+background: color-mix(in srgb, var(--primary-color) 14%, transparent);
+color: var(--primary-color);
+font-variant-numeric: tabular-nums;
+}
+.chip ha-icon {
+--mdc-icon-size: 14px;
+}
+.chip.muted {
+background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
+color: var(--secondary-text-color);
+}
+.chip.ebike {
+background: color-mix(in srgb, var(--nb-ebike-amber) 28%, transparent);
+color: var(--primary-text-color);
+}
+.chip.ebike ha-icon {
+color: #c28a00;
+}
+.rack-block {
+display: flex;
+flex-direction: column;
+gap: 8px;
+}
+.rack {
+display: flex;
+flex-wrap: wrap;
+align-items: center;
+gap: var(--nb-slot-gap);
+}
+.slot {
+display: block;
+width: var(--nb-slot-size);
+height: var(--nb-slot-height);
+box-sizing: border-box;
+border-radius: var(--nb-slot-radius);
+flex: 0 0 var(--nb-slot-size);
+line-height: 0;
+padding: 0;
+margin: 0;
+}
+.slot.filled {
+background: var(--nb-accent);
+box-shadow: inset 0 -2px 0 color-mix(in srgb, #000 18%, transparent);
+}
+.slot.filled.ebike {
+background: linear-gradient(
+135deg,
+var(--nb-accent) 0%,
+var(--nb-accent) 55%,
+var(--nb-stripe-edge, var(--nb-ebike-amber)) 55%,
+var(--nb-stripe-edge, var(--nb-ebike-amber)) 62%,
+var(--nb-ebike-amber) 62%,
+var(--nb-ebike-amber) 100%
+);
+}
+.slot.filled.ebike.battery {
+background: linear-gradient(
+to top,
+color-mix(
+in srgb,
+var(--bat-color, var(--nb-battery-sample)) var(--nb-battery-depth),
+var(--primary-text-color)
+)
+var(--bat-pct, 0%),
+color-mix(in srgb, var(--bat-color, var(--nb-battery-sample)) 15%, transparent)
+var(--bat-pct, 0%)
+);
+box-shadow: inset 0 0 0 1px
+color-mix(in srgb, var(--bat-color, var(--nb-battery-sample)) 60%, transparent);
+}
+.slot.empty {
+background: color-mix(in srgb, var(--secondary-text-color) 6%, transparent);
+box-shadow: inset 0 0 0 1px
+color-mix(in srgb, var(--secondary-text-color) 28%, transparent);
+}
+:host {
+--nb-reserved-bg: color-mix(in srgb, var(--secondary-text-color) 10%, transparent);
+--nb-reserved-border: color-mix(in srgb, var(--secondary-text-color) 50%, transparent);
+--nb-reserved-fg: var(--secondary-text-color);
+--nb-disabled-bg: color-mix(in srgb, #ffa726 16%, transparent);
+--nb-disabled-border: color-mix(in srgb, #ffa726 60%, transparent);
+--nb-disabled-fg: #e65100;
+}
+.slot.reserved,
+.slot.disabled {
+display: inline-flex;
+align-items: center;
+justify-content: center;
+}
+.slot.reserved {
+background: var(--nb-reserved-bg);
+box-shadow: inset 0 0 0 1px var(--nb-reserved-border);
+color: var(--nb-reserved-fg);
+}
+.slot.reserved ha-icon {
+--mdc-icon-size: 11px;
+}
+.slot.disabled {
+background: var(--nb-disabled-bg);
+box-shadow: inset 0 0 0 1px var(--nb-disabled-border);
+color: var(--nb-disabled-fg);
+}
+.slot.disabled ha-icon {
+--mdc-icon-size: 11px;
+}
+.rack-note {
+font-size: 0.7rem;
+line-height: var(--nb-slot-height);
+color: var(--secondary-text-color);
+margin-left: 6px;
+flex-shrink: 0;
+font-variant-numeric: tabular-nums;
+font-weight: 600;
+}
+.legend {
+display: flex;
+flex-wrap: wrap;
+gap: 8px 14px;
+margin: 0;
+padding: 0;
+font-size: 0.7rem;
+color: var(--secondary-text-color);
+overflow-wrap: anywhere;
+}
+.legend-item {
+display: inline-flex;
+align-items: center;
+gap: 6px;
+}
+.legend dd {
+margin: 0;
+}
+.legend-swatch {
+display: inline-block;
+width: 12px;
+height: 12px;
+box-sizing: border-box;
+border-radius: 3px;
+flex: 0 0 12px;
+line-height: 0;
+padding: 0;
+margin: 0;
+vertical-align: middle;
+}
+.legend-swatch.filled {
+background: var(--nb-accent);
+}
+.legend-swatch.ebike {
+background: linear-gradient(
+135deg,
+var(--nb-accent) 0%,
+var(--nb-accent) 55%,
+var(--nb-stripe-edge, var(--nb-ebike-amber)) 55%,
+var(--nb-stripe-edge, var(--nb-ebike-amber)) 62%,
+var(--nb-ebike-amber) 62%,
+var(--nb-ebike-amber) 100%
+);
+}
+.legend-swatch.ebike.battery {
+background: linear-gradient(
+to top,
+color-mix(in srgb, var(--nb-battery-sample) var(--nb-battery-depth), var(--primary-text-color))
+70%,
+color-mix(in srgb, var(--nb-battery-sample) 15%, transparent) 70%
+);
+outline: 1px solid color-mix(in srgb, var(--nb-battery-sample) 60%, transparent);
+outline-offset: -1px;
+}
+.legend-swatch.empty {
+background: color-mix(in srgb, var(--secondary-text-color) 6%, transparent);
+box-shadow: inset 0 0 0 1px
+color-mix(in srgb, var(--secondary-text-color) 28%, transparent);
+}
+.legend-swatch.reserved {
+display: inline-flex;
+align-items: center;
+justify-content: center;
+background: var(--nb-reserved-bg);
+box-shadow: inset 0 0 0 1px var(--nb-reserved-border);
+color: var(--nb-reserved-fg);
+}
+.legend-swatch.reserved ha-icon {
+--mdc-icon-size: 9px;
+}
+.legend-swatch.disabled {
+display: inline-flex;
+align-items: center;
+justify-content: center;
+background: var(--nb-disabled-bg);
+box-shadow: inset 0 0 0 1px var(--nb-disabled-border);
+color: var(--nb-disabled-fg);
+}
+.legend-swatch.disabled ha-icon {
+--mdc-icon-size: 9px;
+}
+.legend-overflow {
+display: inline-flex;
+align-items: center;
+padding: 0 5px;
+border-radius: 3px;
+background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
+font-variant-numeric: tabular-nums;
+font-weight: 600;
+color: var(--primary-text-color);
+}
+.flags {
+display: flex;
+flex-wrap: wrap;
+gap: 6px;
+}
+.flag {
+display: inline-flex;
+align-items: center;
+gap: 4px;
+padding: 4px 10px;
+border-radius: 999px;
+font-size: 0.7rem;
+font-weight: 500;
+background: color-mix(in srgb, var(--secondary-text-color) 10%, transparent);
+color: var(--secondary-text-color);
+}
+.flag ha-icon {
+--mdc-icon-size: 14px;
+}
+.flag.warn {
+background: color-mix(in srgb, var(--nb-warning) 16%, transparent);
+color: var(--primary-text-color);
+}
+.flag.warn ha-icon {
+color: var(--nb-warning);
+}
+.flag.err {
+background: color-mix(in srgb, var(--nb-error) 16%, transparent);
+color: var(--primary-text-color);
+}
+.flag.err ha-icon {
+color: var(--nb-error);
+}
+.actions {
+display: flex;
+align-items: center;
+justify-content: space-between;
+flex-wrap: wrap;
+gap: 10px;
+min-height: 0;
+}
+.btn-primary {
+display: inline-flex;
+align-items: center;
+justify-content: center;
+gap: 5px;
+padding: 0 14px;
+height: 32px;
+border-radius: 999px;
+background: var(--nb-accent);
+color: var(--nb-accent-ink, var(--text-primary-color, #fff));
+font-size: 0.75rem;
+font-weight: 600;
+text-decoration: none;
+transition: filter var(--ha-animation-duration-fast, 150ms) ease, transform var(--ha-animation-duration-fast, 150ms) ease;
+box-shadow: 0 1px 2px color-mix(in srgb, #000 12%, transparent);
+}
+.btn-primary:hover {
+filter: brightness(1.08);
+}
+.btn-primary:active {
+transform: translateY(1px);
+}
+.btn-primary ha-icon {
+--mdc-icon-size: 16px;
+}
+.timestamp {
+font-size: 0.7rem;
+color: var(--secondary-text-color);
+margin-left: auto;
+}
+.attr {
+margin-top: 2px;
+font-size: 0.75rem;
+color: var(--secondary-text-color);
+text-align: center;
+}
+.empty-state {
+padding: 24px 0;
+text-align: center;
+color: var(--secondary-text-color);
+font-size: 0.875rem;
+}
+.empty-title {
+color: var(--primary-text-color);
+font-weight: 500;
+}
+.empty-detail {
+margin-block-start: var(--ha-space-1, 4px);
+font-size: 0.875em;
+}
+@container nbcard (inline-size < 360px) {
+ha-card {
+--nb-slot-size: 14px;
+--nb-slot-height: 18px;
+--nb-slot-gap: 3px;
+}
+.metric-num {
+font-size: 2rem;
+}
+.icon-tile {
+--mdc-icon-size: 20px;
+}
+}
+@container nbcard (inline-size > 480px) {
+.metric-num {
+font-size: 2.5rem;
+}
+.icon-tile {
+--mdc-icon-size: 24px;
+}
+}
+@container nbcard (inline-size > 600px) {
+ha-card {
+--nb-slot-size: 22px;
+--nb-slot-height: 26px;
+--nb-slot-gap: 5px;
+}
+}
+.tab:focus-visible,
+a:focus-visible,
+button:focus-visible {
+outline: 2px solid var(--primary-color);
+outline-offset: 2px;
+border-radius: 6px;
+}
+.btn-primary:focus-visible {
+outline-offset: 3px;
+}
+.tab:focus-visible {
+outline-offset: -2px;
+}
+.visually-hidden {
+position: absolute;
+width: 1px;
+height: 1px;
+margin: -1px;
+padding: 0;
+overflow: hidden;
+clip-path: inset(50%);
+white-space: nowrap;
+border: 0;
+}
+@media (forced-colors: active) {
+.tab:focus-visible,
+a:focus-visible,
+button:focus-visible {
+outline-color: CanvasText;
+}
+.icon-tile,
+.chip,
+.flag,
+.btn-primary {
+forced-color-adjust: none;
+}
+.slot,
+.legend-swatch {
+forced-color-adjust: none;
+}
+.slot.filled,
+.legend-swatch.filled {
+background: CanvasText;
+box-shadow: none;
+}
+.slot.filled.ebike,
+.legend-swatch.ebike {
+background: linear-gradient(
+135deg,
+CanvasText 0%,
+CanvasText 55%,
+Highlight 55%,
+Highlight 100%
+);
+}
+.slot.filled.ebike.battery {
+background: linear-gradient(
+to top,
+CanvasText var(--bat-pct, 0%),
+Canvas var(--bat-pct, 0%)
+);
+box-shadow: inset 0 0 0 1px CanvasText;
+}
+.legend-swatch.ebike.battery {
+background: linear-gradient(to top, CanvasText 70%, Canvas 70%);
+outline-color: CanvasText;
+}
+.slot.empty,
+.legend-swatch.empty,
+.slot.reserved,
+.legend-swatch.reserved,
+.slot.disabled,
+.legend-swatch.disabled {
+background: Canvas;
+box-shadow: inset 0 0 0 1px CanvasText;
+color: CanvasText;
+}
+}
+@media (prefers-reduced-motion: reduce) {
+*,
+*::before,
+*::after {
+animation-duration: 0.01ms !important;
+animation-iteration-count: 1 !important;
+transition-duration: 0.01ms !important;
+scroll-behavior: auto !important;
+}
+}`,rr=/* @__PURE__ */ new Set([`143`,`183`,`200`]);function ir(e){let t=e?.e_bike_vehicle_type_ids;if(Array.isArray(t)&&t.length>0){let e=t.filter(e=>typeof e==`string`&&e.length>0);if(e.length>0)return new Set(e)}return rr}function ar(e){return typeof e==`string`&&/^https?:\/\//i.test(e)?e:``}var or=`bikes_available`;function sr(e){return!e||!e.states?[]:Object.keys(e.states).filter(t=>{if(!t.startsWith(`sensor.`))return!1;let n=e.entities?.[t];if(n?.platform===`nextbike_austria`)return n.translation_key===or;let r=e.states[t];if(!r)return!1;let i=r.attributes;return!!i&&typeof i.station_id==`string`&&typeof i.system_id==`string`&&i.system_id.startsWith(`nextbike_`)&&typeof i.attribution==`string`&&i.attribution.startsWith(`Data: nextbike`)})}function cr(e){return typeof e==`string`?e.includes(`.`)?{entity:e}:null:!e||typeof e!=`object`||typeof e.entity!=`string`?null:{entity:e.entity}}function B(e){let t={...e};return typeof t.entity==`string`&&t.entity.includes(`.`)&&(Array.isArray(t.entities)&&t.entities.length!==0||(t.entities=[{entity:t.entity}])),delete t.entity,t.entities=(Array.isArray(t.entities)?t.entities:[]).map(cr).filter(e=>e!==null),t.show_rack=t.show_rack!==!1,t.show_legend=t.show_legend!==!1,t.show_ebikes=t.show_ebikes!==!1,t.show_battery=t.show_battery!==!1,t.show_docks=t.show_docks!==!1,t.show_flags=t.show_flags!==!1,t.show_timestamp=t.show_timestamp!==!1,t.show_rent_button=t.show_rent_button!==!1,t.hide_header=t.hide_header===!0,t.hide_attribution=t.hide_attribution===!0,t.layout!==`tabs`&&(t.layout=`stacked`),t}function lr(e){let t=e?.vehicle_types_available;if(!Array.isArray(t))return null;let n=ir(e),r=0;for(let e of t){if(!e||typeof e!=`object`)continue;let t=e,i=t.vehicle_type_id,a=typeof i==`string`||typeof i==`number`?String(i):``,o=t.count;n.has(a)&&typeof o==`number`&&Number.isFinite(o)&&(r+=o)}return r}function ur(e,t,n){if(!Array.isArray(e))return null;for(let r of e){let e=String(r?.vehicle_type_id??``);if(n.has(e)&&t?.[e])return t[e]}return null}function dr(e,t,n){let r=[];if(!Array.isArray(e))return r;for(let i of e){let e=String(i?.vehicle_type_id??``),a=typeof i?.count==`number`&&Number.isFinite(i.count)?i.count:0;if(n.has(e)||a<=0)continue;let o=t?.[e]||``;for(let e=0;e<a;e++)r.push(o)}return r}function ei(e){return typeof e!=`number`||!Number.isFinite(e)||e>=75?`#2ecc71`:e>=50?`#8bc34a`:e>=25?`#ffa726`:`#e53935`}function ti(e,t){let n=null;if(typeof e==`number`&&Number.isFinite(e))n=e>1e11?e/1e3:e;else if(typeof e==`string`&&e.length>0){let t=Date.parse(e);Number.isFinite(t)&&(n=t/1e3)}if(n===null)return null;let r=Math.max(0,Math.floor(Date.now()/1e3-n));return r<10?t(`now`):r<60?t(`seconds_ago`).replace(`{n}`,String(r)):r<3600?t(`minutes_ago`).replace(`{n}`,String(Math.floor(r/60))):t(`hours_ago`).replace(`{n}`,String(Math.floor(r/3600)))}function ni(e,t){let n=e?.station_display_name;if(typeof n==`string`&&n)return n;let r=e?.friendly_name;return function(e){return String(e).replace(/\s+(Bikes available|Räder verfügbar)$/,``)}(typeof r==`string`&&r?r:t)}function V(e,t){return typeof e==`number`?e:t}function ri(e){return typeof e==`number`&&Number.isFinite(e)?Math.max(0,Math.trunc(e)):0}function H(e,t){return Array.isArray(e)?e:t}function ii(e){let t=parseInt(e,10);return Number.isFinite(t)?Math.max(0,t):0}function ai(e){return un[e.system_id||``]||`var(--primary-color)`}function oi(e,t){let n=e=>{let[t=0,n=0,r=0]=[1,3,5].map(t=>parseInt(e.slice(t,t+2),16)/255).map(e=>e<=.04045?e/12.92:((e+.055)/1.055)**2.4);return .2126*t+.7152*n+.0722*r},r=n(e),i=n(t);return(Math.max(r,i)+.05)/(Math.min(r,i)+.05)}var si=`#141414`;function ci(e){return/^#[0-9a-f]{6}$/i.test(e)?oi(`#ffffff`,e)>=4.5?`#ffffff`:si:`var(--text-primary-color, #fff)`}function li(e){return e===`#141414`?si:`var(--nb-ebike-amber)`}function ui(e){return e>=95?`mdi:battery`:e<5?`mdi:battery-outline`:`mdi:battery-${Math.max(10,Math.min(90,Math.round(e/10)*10))}`}function di(e){return typeof e.system_label==`string`&&e.system_label||(e.system_id||``).replace(/^nextbike_/,``)}function ea(e){return typeof e.latitude!=`number`||typeof e.longitude!=`number`?null:ar(`https://www.google.com/maps/search/?api=1&query=${e.latitude},${e.longitude}`)||null}function ta(e,t){let n=t.vehicle_type_names;return{bikes:e,ebikes:lr(t),capacity:V(t.capacity,null),batteryPct:V(t.e_bike_avg_battery_pct,null),batterySamples:V(t.e_bike_range_samples,0),batteryList:H(t.e_bike_battery_list,null),vehicleTypesAvailable:H(t.vehicle_types_available,[]),vehicleTypeNames:n&&typeof n==`object`?n:{},ebikeIds:ir(t),reservedCount:ri(t.bikes_reserved),reservedTypes:H(t.bikes_reserved_types,[]),disabledCount:ri(t.bikes_disabled),disabledTypes:H(t.bikes_disabled_types,[])}}function na(e,t,n){let r=Math.min(e.bikes,t),i=Math.min(e.reservedCount,Math.max(0,t-r)),a=Math.min(e.disabledCount,Math.max(0,t-r-i)),o=typeof e.ebikes==`number`&&Number.isFinite(e.ebikes)&&e.ebikes>0?e.ebikes:0,s=n&&typeof e.batteryPct==`number`&&e.batterySamples>0;return{bikes:r,ebikes:Math.min(r,o),reserved:i,disabled:a,empty:t-r-i-a,overflow:Math.max(0,e.bikes-t),hasEbikes:o>0,showBattery:s,perBike:s&&Array.isArray(e.batteryList)?e.batteryList:[],ebikeFallbackType:ur(e.vehicleTypesAvailable,e.vehicleTypeNames,e.ebikeIds),classicNames:dr(e.vehicleTypesAvailable,e.vehicleTypeNames,e.ebikeIds)}}var ra=`rz-version-banner-r3`,ia={en:{update:(e,t)=>`${e} ${t} is installed. Reload the page to finish the update.`,reload:`Reload`,reloading:`Reloading…`,stuck:`The old card is still in the cache. Clear the site data for Home Assistant in your browser, or reset the frontend cache in the app settings.`,hide:`Hide`},de:{update:(e,t)=>`${e} ${t} ist installiert. Lade die Seite neu, um das Update abzuschließen.`,reload:`Neu laden`,reloading:`Wird neu geladen…`,stuck:`Die alte Karte liegt noch im Cache. Lösche im Browser die Websitedaten für Home Assistant oder setze in den App-Einstellungen den Frontend-Cache zurück.`,hide:`Ausblenden`}},aa=`M21,10.12H14.22L16.96,7.3C14.23,4.6 9.81,4.5 7.08,7.2C4.35,9.91 4.35,14.28 7.08,17C9.81,19.7 14.23,19.7 16.96,17C18.32,15.65 19,14.08 19,12.1H21C21,14.08 20.12,16.65 18.36,18.39C14.85,21.87 9.15,21.87 5.64,18.39C2.14,14.92 2.11,9.28 5.62,5.81C9.13,2.34 14.76,2.34 18.27,5.81L21,3V10.12M12.5,8V12.25L16,14.33L15.28,15.54L11,13V8H12.5Z`,oa=`M11,15H13V17H11V15M11,7H13V13H11V7M12,2C6.47,2 2,6.5 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20Z`,U=/* @__PURE__ */ new Set,W=/* @__PURE__ */ new WeakMap,sa=/* @__PURE__ */ new WeakMap,G=/* @__PURE__ */ new WeakMap,K=/* @__PURE__ */ new WeakMap,ca=/* @__PURE__ */ new WeakSet,la=/* @__PURE__ */ new Set,ua=/* @__PURE__ */ new Set,da=/* @__PURE__ */ new Set,eo={},q=`rz-version-banner:`,to=5e3,no=6e4,ro=13;function J(e){for(let t of U)t(e)}function Y(e,t){let n=e.get(t);return n||(n=/* @__PURE__ */ new Map,e.set(t,n)),n}async function io(e,t,n){let r=e.callWS;if(typeof r!=`function`)return null;let i=t=>r.call(e,{type:t});try{let r=(await i(t))?.version;if(typeof r!=`string`||r===``)return null;let a=(n?e.config:await i(`get_config`))?.state;return typeof a==`string`&&a!==`RUNNING`?void 0:r}catch{}}function X(e,t,n){let r=Y(sa,t),i=K.get(t)??0;if(r.get(n)===i||W.get(t)?.has(n))return;r.set(n,i);let a=G.get(t)?.get(n)??0;io(e,n,i===0&&a===0).then(e=>{(K.get(t)??0)===i&&(e===void 0?Y(G,t).set(n,a+1):Y(W,t).set(n,e),e===void 0&&a<ro?setTimeout(()=>{r.get(n)===i&&(r.delete(n),J({kind:`retry`,key:t,type:n}))},Math.min(to*2**a,no)):r.delete(n),J({kind:`answer`,key:t,type:n}))})}function ao(e){if(ca.has(e))return;ca.add(e);let t=e.addEventListener;typeof t==`function`&&t.call(e,`ready`,()=>{K.set(e,(K.get(e)??0)+1),W.get(e)?.clear(),G.get(e)?.clear(),J({kind:`reconnect`,key:e})})}function oo(e,t){try{return window.sessionStorage.getItem(`${q}${e}:${t}`)===`1`}catch{return!1}}function so(e,t){try{window.sessionStorage.setItem(`${q}${e}:${t}`,`1`)}catch{}}function co(e){try{let t=window.sessionStorage;for(let n=t.length-1;n>=0;--n){let r=t.key(n);r?.startsWith(q)&&r.includes(`:${e}@`)&&t.removeItem(r)}}catch{}}async function lo(){let e=(async()=>{let e=globalThis.caches;if(!e)return;let t=await e.keys();await Promise.all(t.map(t=>e.delete(t)))})().catch(()=>void 0);await Promise.race([e,new Promise(e=>setTimeout(e,2e3))]),window.location.reload()}function uo(e,t){return e.localeCompare(t,`en`,{numeric:!0})>0}function es(e){return(e?.locale?.language??e?.language??``).toLowerCase().startsWith(`de`)?`de`:`en`}var ts=class extends F{static{this.properties={domain:{attribute:!1},version:{attribute:!1},name:{attribute:!1},_answer:{state:!0},_busy:{state:!0},_lang:{state:!0}}}constructor(){super(),this._type=``,this._stage=null,this._id=``,this._speaks=``,this._onSignal=e=>{e.kind===`hide`?e.type===this._type&&this.requestUpdate():e.key===this._key&&(e.kind===`reconnect`?this._hass&&X(this._hass,e.key,this._type):e.type===this._type&&(e.kind===`retry`?this._hass&&X(this._hass,e.key,this._type):this._answer=W.get(e.key)?.get(e.type)??null))},this._onReload=()=>{!this._busy&&this._id&&(this._busy=!0,ua.add(this._id),so(`reload`,this._id),lo())},this._onHide=()=>{this._id&&(da.add(this._id),so(`hide`,this._id),J({kind:`hide`,type:this._type}))},this.domain=``,this.version=``,this.name=``,this._answer=null,this._busy=!1,this._lang=`en`}get hass(){return this._hass}set hass(e){this._hass=e;let t=es(e);t!==this._lang&&(this._lang=t),this._sync()}connectedCallback(){super.connectedCallback(),U.add(this._onSignal),this._sync()}disconnectedCallback(){super.disconnectedCallback(),U.delete(this._onSignal),this._key=void 0}_sync(){let e=this._hass;if(!e||!this.domain||!this.isConnected)return;let t=e.connection,n=typeof t==`object`&&t?t:eo,r=`${this.domain}/card_version`;if(n===this._key&&r===this._type)return;this._key=n,this._type=r,ao(n);let i=W.get(n)?.get(r);i===void 0?X(e,n,r):this._answer=i}willUpdate(e){e.has(`domain`)&&this._sync();let t=this._answer;e.has(`_answer`)&&t===this.version&&co(this._type),this._stage=this._computeStage(),this._id=this._stage&&t?`${this._type}@${t}`:``;let n=`${this._id}:${this._stage??``}`;this._id&&this._speaks!==n&&!la.has(n)&&(la.add(n),this._speaks=n),this.hidden=this._stage===null}_computeStage(){let e=this._answer;if(!e||!this._type||!uo(e,this.version))return null;let t=`${this._type}@${e}`;return da.has(t)||oo(`hide`,t)?null:!ua.has(t)&&oo(`reload`,t)?`stuck`:`update`}render(){let e=this._answer;if(!this._stage||!e)return O;let t=ia[this._lang],n=this._stage===`stuck`,r=t.reload;n?r=t.hide:this._busy&&(r=t.reloading);let i=this._speaks===`${this._id}:${this._stage}`?`alert`:O;return E`<div class=${n?`banner stuck`:`banner`} lang=${this._lang}>
       <div class="body">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <path d=${n?oa:aa}></path>
@@ -854,135 +671,131 @@ let{kind:r,metadata:i}=n,a=globalThis.litPropertyMetadata.get(i);if(a===void 0&&
         aria-disabled=${this._busy?`true`:O}
         @click=${n?this._onHide:this._onReload}
       >${r}</button>
-    </div>`}static{this.styles=o`
-    :host {
-      display: block;
-      container: rz-version-banner / inline-size;
-    }
-    :host([hidden]) {
-      display: none;
-    }
-    .banner {
-      --rz-vb-tint: color-mix(in srgb, var(--warning-color, #ffa600) 14%, transparent);
-      --rz-vb-mark: color-mix(
-        in srgb,
-        var(--warning-color, #ffa600) 50%,
-        var(--primary-text-color, #212121)
-      );
-      display: grid;
-      grid-template-columns: var(--rz-vb-columns, minmax(0, 1fr) auto);
-      align-items: center;
-      gap: var(--ha-space-2, 8px) var(--ha-space-3, 12px);
-      margin: var(--rz-vb-margin, var(--ha-space-2, 8px));
-      padding: var(--rz-vb-padding, var(--ha-space-2, 8px) var(--ha-space-2, 8px) var(--ha-space-2, 8px) var(--ha-space-3, 12px));
-      border: 1px solid transparent;
-      border-radius: max(4px, calc(var(--ha-card-border-radius, 12px) - var(--ha-space-2, 8px)));
-      background-color: var(--card-background-color, #fff);
-      background-image: linear-gradient(var(--rz-vb-tint), var(--rz-vb-tint));
-      color: var(--primary-text-color, #212121);
-      font-size: var(--ha-font-size-m, 14px);
-      line-height: 1.43;
-    }
-    .body {
-      display: flex;
-      align-items: flex-start;
-      gap: var(--ha-space-3, 12px);
-      min-inline-size: 0;
-    }
-    .icon {
-      flex: none;
-      inline-size: 24px;
-      block-size: 24px;
-      margin-block: -2px;
-      display: var(--rz-vb-icon, block);
-      color: var(--rz-vb-mark);
-      fill: currentColor;
-    }
-    .message {
-      margin: 0;
-      min-inline-size: 0;
-      overflow-wrap: break-word;
-      hyphens: var(--rz-vb-hyphens, manual);
-      text-wrap: pretty;
-    }
-    .action {
-      justify-self: var(--rz-vb-action-align, end);
-      min-block-size: 40px;
-      margin-inline-start: var(--rz-vb-action-indent, 0);
-      padding: var(--rz-vb-action-padding, 0 var(--ha-space-4, 16px));
-      border: 1px solid currentColor;
-      border-radius: var(--ha-border-radius-pill, 9999px);
-      background: transparent;
-      color: inherit;
-      font: inherit;
-      font-weight: var(--ha-font-weight-medium, 500);
-      white-space: var(--rz-vb-action-wrap, nowrap);
-      cursor: pointer;
-      -webkit-tap-highlight-color: transparent;
-    }
-    .action:hover {
-      background: color-mix(in srgb, currentColor 8%, transparent);
-    }
-    .action:active {
-      background: color-mix(in srgb, currentColor 16%, transparent);
-    }
-    .action[aria-disabled="true"] {
-      cursor: progress;
-    }
-    .action:focus-visible {
-      outline: 2px solid currentColor;
-      outline-offset: 2px;
-    }
-    @container rz-version-banner (inline-size < 400px) {
-      .stuck {
-        --rz-vb-columns: minmax(0, 1fr);
-        --rz-vb-action-align: start;
-        --rz-vb-action-indent: calc(24px + var(--ha-space-3, 12px));
-      }
-    }
-    @container rz-version-banner (inline-size < 340px) {
-      .banner {
-        --rz-vb-columns: minmax(0, 1fr);
-        --rz-vb-action-align: start;
-        --rz-vb-action-indent: calc(24px + var(--ha-space-3, 12px));
-      }
-    }
-    @container rz-version-banner (inline-size < 180px) {
-      .banner {
-        --rz-vb-margin: var(--ha-space-1, 4px);
-        --rz-vb-padding: var(--ha-space-2, 8px);
-        --rz-vb-icon: none;
-        --rz-vb-hyphens: auto;
-        --rz-vb-action-align: stretch;
-        --rz-vb-action-indent: 0px;
-        --rz-vb-action-padding: 0 var(--ha-space-2, 8px);
-        --rz-vb-action-wrap: normal;
-      }
-    }
-    @media (forced-colors: active) {
-      .icon {
-        color: CanvasText;
-      }
-    }
-  `}};customElements.get(ra)||customElements.define(ra,ts);function ns(e,t){return t.preview||!e?O:E`<rz-version-banner-r3
+    </div>`}static{this.styles=o`:host {
+display: block;
+container: rz-version-banner / inline-size;
+}
+:host([hidden]) {
+display: none;
+}
+.banner {
+--rz-vb-tint: color-mix(in srgb, var(--warning-color, #ffa600) 14%, transparent);
+--rz-vb-mark: color-mix(
+in srgb,
+var(--warning-color, #ffa600) 50%,
+var(--primary-text-color, #212121)
+);
+display: grid;
+grid-template-columns: var(--rz-vb-columns, minmax(0, 1fr) auto);
+align-items: center;
+gap: var(--ha-space-2, 8px) var(--ha-space-3, 12px);
+margin: var(--rz-vb-margin, var(--ha-space-2, 8px));
+padding: var(--rz-vb-padding, var(--ha-space-2, 8px) var(--ha-space-2, 8px) var(--ha-space-2, 8px) var(--ha-space-3, 12px));
+border: 1px solid transparent;
+border-radius: max(4px, calc(var(--ha-card-border-radius, 12px) - var(--ha-space-2, 8px)));
+background-color: var(--card-background-color, #fff);
+background-image: linear-gradient(var(--rz-vb-tint), var(--rz-vb-tint));
+color: var(--primary-text-color, #212121);
+font-size: var(--ha-font-size-m, 14px);
+line-height: 1.43;
+}
+.body {
+display: flex;
+align-items: flex-start;
+gap: var(--ha-space-3, 12px);
+min-inline-size: 0;
+}
+.icon {
+flex: none;
+inline-size: 24px;
+block-size: 24px;
+margin-block: -2px;
+display: var(--rz-vb-icon, block);
+color: var(--rz-vb-mark);
+fill: currentColor;
+}
+.message {
+margin: 0;
+min-inline-size: 0;
+overflow-wrap: break-word;
+hyphens: var(--rz-vb-hyphens, manual);
+text-wrap: pretty;
+}
+.action {
+justify-self: var(--rz-vb-action-align, end);
+min-block-size: 40px;
+margin-inline-start: var(--rz-vb-action-indent, 0);
+padding: var(--rz-vb-action-padding, 0 var(--ha-space-4, 16px));
+border: 1px solid currentColor;
+border-radius: var(--ha-border-radius-pill, 9999px);
+background: transparent;
+color: inherit;
+font: inherit;
+font-weight: var(--ha-font-weight-medium, 500);
+white-space: var(--rz-vb-action-wrap, nowrap);
+cursor: pointer;
+-webkit-tap-highlight-color: transparent;
+}
+.action:hover {
+background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.action:active {
+background: color-mix(in srgb, currentColor 16%, transparent);
+}
+.action[aria-disabled="true"] {
+cursor: progress;
+}
+.action:focus-visible {
+outline: 2px solid currentColor;
+outline-offset: 2px;
+}
+@container rz-version-banner (inline-size < 400px) {
+.stuck {
+--rz-vb-columns: minmax(0, 1fr);
+--rz-vb-action-align: start;
+--rz-vb-action-indent: calc(24px + var(--ha-space-3, 12px));
+}
+}
+@container rz-version-banner (inline-size < 340px) {
+.banner {
+--rz-vb-columns: minmax(0, 1fr);
+--rz-vb-action-align: start;
+--rz-vb-action-indent: calc(24px + var(--ha-space-3, 12px));
+}
+}
+@container rz-version-banner (inline-size < 180px) {
+.banner {
+--rz-vb-margin: var(--ha-space-1, 4px);
+--rz-vb-padding: var(--ha-space-2, 8px);
+--rz-vb-icon: none;
+--rz-vb-hyphens: auto;
+--rz-vb-action-align: stretch;
+--rz-vb-action-indent: 0px;
+--rz-vb-action-padding: 0 var(--ha-space-2, 8px);
+--rz-vb-action-wrap: normal;
+}
+}
+@media (forced-colors: active) {
+.icon {
+color: CanvasText;
+}
+}`}};customElements.get(ra)||customElements.define(ra,ts);function ns(e,t){return t.preview||!e?O:E`<rz-version-banner-r3
     .hass=${e}
     .domain=${t.domain}
     .version=${t.version}
     .name=${t.name}
-  ></rz-version-banner-r3>`}var rs=o`
-  :host {
-    display: block;
-  }
-  .editor {
-    padding: var(--ha-space-4, 16px);
-    display: flex;
-    flex-direction: column;
-    gap: var(--ha-space-3, 12px);
-  }
-  ha-form {
-    display: block;
-  }
-`;function Z(e,t,n,r){var i=arguments.length,a=i<3?t:r===null?r=Object.getOwnPropertyDescriptor(t,n):r,o;if(typeof Reflect==`object`&&typeof Reflect.decorate==`function`)a=Reflect.decorate(e,t,n,r);else for(var s=e.length-1;s>=0;s--)(o=e[s])&&(a=(i<3?o(a):i>3?o(t,n,a):o(t,n))||a);return i>3&&a&&Object.defineProperty(t,n,a),a}function is(e,t,n){let r=new CustomEvent(t,{detail:n,bubbles:!0,composed:!0});e.dispatchEvent(r)}var Q=class extends F{constructor(...e){super(...e),this._config={type:`nextbike-austria-card`,entities:[]},this._computeLabel=e=>{let t=`ui.panel.lovelace.editor.card.generic.${e.name}`,n=this.hass?.localize?.(t);if(n)return n;let r=this._t(e.name);return r===e.name?e.name:r},this._computeHelper=e=>{let t=`${e.name}_helper`,n=this._t(t);return n===t?void 0:n},this._onFormChanged=e=>{let t=e.detail.value,n=t.entities,r=Array.isArray(n)?n.filter(e=>typeof e==`string`&&e.length>0).map(e=>({entity:e})):[],i=B({...t,entities:r});this._config=i,is(this,`config-changed`,{config:i})}}static{this.styles=rs}setConfig(e){this._config=B(e)}_t(e){return tr(this.hass,e)}_schema(){return[{name:`entities`,required:!0,selector:{entity:{multiple:!0,filter:{domain:`sensor`,integration:`nextbike_austria`}}}},{name:`layout`,selector:{select:{mode:`dropdown`,options:[{value:`stacked`,label:this._t(`layout_stacked`)},{value:`tabs`,label:this._t(`layout_tabs`)}]}}},{type:`expandable`,name:`display`,title:this._t(`section_display`),flatten:!0,schema:[{name:`hide_header`,selector:{boolean:{}}},{name:`show_rack`,selector:{boolean:{}}},{name:`show_legend`,selector:{boolean:{}}},{name:`show_battery`,selector:{boolean:{}}},{name:`show_ebikes`,selector:{boolean:{}}},{name:`show_docks`,selector:{boolean:{}}},{name:`show_flags`,selector:{boolean:{}}},{name:`show_timestamp`,selector:{boolean:{}}},{name:`show_rent_button`,selector:{boolean:{}}},{name:`hide_attribution`,selector:{boolean:{}}}]}]}_formData(){let e=(this._config.entities??[]).map(e=>e.entity).filter(e=>typeof e==`string`&&e.length>0);return{...this._config,entities:e}}render(){if(!this._config)return O;let e=this.hass?this._config.entities.map(e=>e.entity).filter(e=>!this.hass.states[e]):[];return E`
+  ></rz-version-banner-r3>`}var rs=o`:host {
+display: block;
+}
+.editor {
+padding: var(--ha-space-4, 16px);
+display: flex;
+flex-direction: column;
+gap: var(--ha-space-3, 12px);
+}
+ha-form {
+display: block;
+}`;function Z(e,t,n,r){var i=arguments.length,a=i<3?t:r===null?r=Object.getOwnPropertyDescriptor(t,n):r,o;if(typeof Reflect==`object`&&typeof Reflect.decorate==`function`)a=Reflect.decorate(e,t,n,r);else for(var s=e.length-1;s>=0;s--)(o=e[s])&&(a=(i<3?o(a):i>3?o(t,n,a):o(t,n))||a);return i>3&&a&&Object.defineProperty(t,n,a),a}function is(e,t,n){let r=new CustomEvent(t,{detail:n,bubbles:!0,composed:!0});e.dispatchEvent(r)}var Q=class extends F{constructor(...e){super(...e),this._config={type:`nextbike-austria-card`,entities:[]},this._computeLabel=e=>{let t=`ui.panel.lovelace.editor.card.generic.${e.name}`,n=this.hass?.localize?.(t);if(n)return n;let r=this._t(e.name);return r===e.name?e.name:r},this._computeHelper=e=>{let t=`${e.name}_helper`,n=this._t(t);return n===t?void 0:n},this._onFormChanged=e=>{let t=e.detail.value,n=t.entities,r=Array.isArray(n)?n.filter(e=>typeof e==`string`&&e.length>0).map(e=>({entity:e})):[],i=B({...t,entities:r});this._config=i,is(this,`config-changed`,{config:i})}}static{this.styles=rs}setConfig(e){this._config=B(e)}_t(e){return tr(this.hass,e)}_schema(){return[{name:`entities`,required:!0,selector:{entity:{multiple:!0,filter:{domain:`sensor`,integration:`nextbike_austria`}}}},{name:`layout`,selector:{select:{mode:`dropdown`,options:[{value:`stacked`,label:this._t(`layout_stacked`)},{value:`tabs`,label:this._t(`layout_tabs`)}]}}},{type:`expandable`,name:`display`,title:this._t(`section_display`),flatten:!0,schema:[{name:`hide_header`,selector:{boolean:{}}},{name:`show_rack`,selector:{boolean:{}}},{name:`show_legend`,selector:{boolean:{}}},{name:`show_battery`,selector:{boolean:{}}},{name:`show_ebikes`,selector:{boolean:{}}},{name:`show_docks`,selector:{boolean:{}}},{name:`show_flags`,selector:{boolean:{}}},{name:`show_timestamp`,selector:{boolean:{}}},{name:`show_rent_button`,selector:{boolean:{}}},{name:`hide_attribution`,selector:{boolean:{}}}]}]}_formData(){let e=(this._config.entities??[]).map(e=>e.entity).filter(e=>typeof e==`string`&&e.length>0);return{...this._config,entities:e}}render(){if(!this._config)return O;let e=this.hass?this._config.entities.map(e=>e.entity).filter(e=>!this.hass.states[e]):[];return E`
       <div class="editor">
         <ha-form
           .hass=${this.hass}
