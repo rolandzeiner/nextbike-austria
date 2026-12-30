@@ -188,8 +188,8 @@ class SharedSystemClient:
     - The novel primitives this class provides are:
       (a) **Cross-entry request coalescing** via ``self._lock`` — N
           station coordinators in the same GBFS system share ONE fetch
-          per cooldown window; concurrent callers all await the same
-          in-flight task and get the cached result.
+          per cooldown window; concurrent callers wait for the lock and
+          then find the cache fresh.
       (b) **TTL-collapsed staleness** — we serve from the cached snapshot
           while ``now - self._last_fetch < _GBFS_TTL_SECONDS`` and only
           re-fetch on TTL expiry.
@@ -198,8 +198,6 @@ class SharedSystemClient:
           ``hass.data[DOMAIN]["systems"]`` only when the last
           registered coordinator leaves, and pop *before* the platforms
           unload.
-    See the portfolio-liftables reference, item 14, for the
-    lift-this-pattern shape (maintainer note; not in this repo).
     """
 
     def __init__(self, hass: HomeAssistant, system_id: str) -> None:
@@ -239,8 +237,9 @@ class SharedSystemClient:
         self._vehicle_types_ok = False
         # Per-station battery aggregates computed from free_bike_status.
         # Populated only when at least one entry has track_e_bike_range.
-        # Shape: {station_id: {"avg_pct": float, "min_pct": float,
-        # "max_pct": float, "samples": int}}.
+        # {station_id: {...}}, every key optional: "avg_pct", "min_pct",
+        # "max_pct", "samples", "per_bike", "reserved_count",
+        # "reserved_types", "disabled_count", "disabled_types".
         self._battery_by_station: dict[str, dict[str, Any]] = {}
         self._battery_last_fetch: float = 0.0
 
@@ -297,10 +296,10 @@ class SharedSystemClient:
 
             # vehicle_types provides the friendly type name used in
             # tooltips. Battery % comes straight from
-            # `current_fuel_percent`, so a missing catalogue is no
-            # longer a hard blocker: fill an empty one when a retry is
-            # due, else fall back to a generic "Bike" label. The periodic
-            # refresh belongs to the station poll.
+            # `current_fuel_percent`, so a missing catalogue doesn't
+            # block this: fill an empty one when a retry is due, else
+            # fall back to a generic "Bike" label. The periodic refresh
+            # belongs to the station poll.
             if not self._vehicle_types and self._vehicle_types_due(now):
                 await self._refresh_vehicle_types(now)
 
@@ -675,15 +674,14 @@ class NextbikeStationCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             hass,
             _LOGGER,
             config_entry=entry,
-            # Just the domain, as in every sibling: HA puts this name into
+            # Just the domain: HA puts this name into
             # each coordinator log line ("Error fetching … data"), and a
             # station id there would tell anyone reading a pasted log which
             # station the user tracks.
             name=DOMAIN,
             update_interval=normal_interval,
-            # Absorb request storms (options-flow save, manual reload,
-            # dashboard edit-mode flip) so the GBFS feed isn't pulled
-            # multiple times in quick succession during routine UI activity.
+            # Collapse repeated `homeassistant.update_entity` calls into one
+            # refresh.
             request_refresh_debouncer=Debouncer(
                 hass,
                 _LOGGER,
@@ -706,19 +704,6 @@ class NextbikeStationCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def client(self) -> SharedSystemClient:
         """Return the shared GBFS client backing this coordinator."""
         return self._client
-
-    async def async_teardown(self) -> None:
-        """Coordinator teardown hook.
-
-        Wired via ``entry.async_on_unload`` after first_refresh succeeds.
-        Nothing per-coordinator to cancel today (no custom listeners,
-        no debounced background tasks beyond the one HA owns), but the
-        method documents the contract for future per-entry resources.
-        Per-system ``SharedSystemClient`` cleanup is the
-        ``async_unload_entry``'s job since the client is shared across
-        coordinators for the same system.
-        """
-        return
 
     @property
     def entry_id(self) -> str:
@@ -808,7 +793,7 @@ class NextbikeStationCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._clear_degraded_issue("station_gone")
         self._note_success()
 
-        # Always carry the live e-bike type-id set. The card mirrors
+        # Carry the live e-bike type-id set where there is one. The card mirrors
         # this onto its rack render so a new pedelec id upstream is
         # counted correctly without bumping the JS bundle. Cheap to
         # include — the set is small (3-5 ids per Austrian system) and

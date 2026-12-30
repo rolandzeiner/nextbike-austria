@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import contextlib
 import functools
 import logging
 from typing import Any
@@ -49,27 +48,12 @@ async def _websocket_card_version(
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     """Set up the Nextbike Austria component (domain-level init).
 
-    Card registration runs once per HA process — not per config entry. We
-    defer it to ``EVENT_HOMEASSISTANT_STARTED`` if HA is still starting up
-    so the Lovelace resources are loaded by the time we touch them.
+    Card registration runs once per HA process, not per config entry, and
+    waits for ``EVENT_HOMEASSISTANT_STARTED`` while HA is starting up.
     """
     hass.data.setdefault(DOMAIN, {})
 
-    # WS commands registered here survive integration removal — HA's
-    # websocket_api has no public deregister hook. We guard the
-    # registration with a domain-data flag so a HACS dev-reinstall in
-    # the same Python process doesn't trip ValueError("Command already
-    # registered") and abort `async_setup`. ValueError is also caught
-    # defensively in case a future HA version changes the dedupe
-    # contract.
-    domain_data = hass.data[DOMAIN]
-    if not domain_data.get("ws_registered"):
-        # ValueError: HA core internals already have a handler under our
-        # key — treat as success and move on.
-        with contextlib.suppress(ValueError):
-            async_register_command(hass, _websocket_card_version)
-        domain_data["ws_registered"] = True
-
+    async_register_command(hass, _websocket_card_version)
     registration = JSModuleRegistration(hass)
 
     async def _register_card(_event: Event | None = None) -> None:
@@ -99,14 +83,8 @@ async def async_setup_entry(
     coordinator.client.register(coordinator)
     entry.async_on_unload(functools.partial(_deregister_from_client, coordinator))
 
-    # HA auto-invokes coordinator._async_setup() inside this call before the
-    # first fetch; it also raises ConfigEntryNotReady on fetch failure.
+    # Raises ConfigEntryNotReady when the first fetch fails.
     await coordinator.async_config_entry_first_refresh()
-
-    # Register teardown only after first_refresh succeeded — running it on
-    # a half-initialised coordinator that raised ConfigEntryNotReady leaks
-    # listeners.
-    entry.async_on_unload(coordinator.async_teardown)
 
     entry.runtime_data = coordinator
 
@@ -181,8 +159,8 @@ async def async_remove_entry(
         if e.entry_id != entry.entry_id
     ]
     # Nothing is left to report this system's outage for. Read from the
-    # entry data, not runtime_data: an entry removed mid-outage never
-    # finished setup.
+    # entry data, not runtime_data: HA deletes that when it unloads the
+    # entry, before it calls this.
     system_id = str(entry.data[CONF_SYSTEM_ID])
     if not any(str(e.data[CONF_SYSTEM_ID]) == system_id for e in remaining):
         async_clear_outage(hass, system_id)
