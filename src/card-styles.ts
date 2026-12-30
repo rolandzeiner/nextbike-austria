@@ -35,10 +35,8 @@ export const cardStyles: CSSResultGroup = css`
     /* Semantic state tokens layered over HA's official semantic palette
        so theme authors can recolour the whole portfolio in one place;
        hard-coded fallbacks for older HA versions. */
-    --nb-rt:      var(--success-color, #43a047);
     --nb-warning: var(--warning-color, #ffa000);
     --nb-error:   var(--error-color,   #db4437);
-    --nb-info:    var(--info-color,    #1565c0);
 
     /* Spacing / radius / sizing — layered over the HA Design System
        so the card moves with HA when tokens evolve. Hard-coded values
@@ -214,8 +212,8 @@ export const cardStyles: CSSResultGroup = css`
   .title {
     /* <h2> override: nuke UA heading margins + set a strong but
        restrained card-header type size. Semantics only. Body size
-       (--ha-font-size-m, 14px) keeps the heading aligned with the
-       linz + wiener cards on a stacked dashboard. */
+       (--ha-font-size-m, 14px) keeps the heading in line with other
+       cards on a stacked dashboard. */
     margin: 0;
     font-size: var(--ha-font-size-m, 14px);
     font-weight: 600;
@@ -591,10 +589,9 @@ export const cardStyles: CSSResultGroup = css`
     min-height: 0;
   }
   .btn-primary {
-    /* HA-native filled-button look: filled with primary, white label,
-       full-rounded radius. 32px tall — smaller than a primary touch
-       target but still ≥24px (WCAG 2.5.8 AA minimum), and the parent
-       .actions row reserves the surrounding tap area. */
+    /* HA-native filled-button look, in the operator's accent. 32px tall:
+       smaller than a primary touch target, above the 24px minimum of
+       WCAG 2.5.8 AA. */
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -659,8 +656,8 @@ export const cardStyles: CSSResultGroup = css`
      inside ha-card.
 
      Of the --nb-* tokens only the rack's change per tier. Padding and
-     tile size stay fixed so the header lines up with the sibling cards
-     in a stacked column. */
+     tile size stay fixed so the header lines up with other cards in a
+     stacked column. */
   /* Compact: narrow phone columns, side-by-side dashboard panels. */
   @container nbcard (inline-size < 360px) {
     ha-card {
@@ -703,10 +700,8 @@ export const cardStyles: CSSResultGroup = css`
   button:focus-visible {
     outline: 2px solid var(--primary-color);
     outline-offset: 2px;
-    border-radius: 6px;
   }
-  /* Filled CTA reuses the same visible ring at a tighter offset so the
-     ring doesn't break out of the rounded-pill shape. */
+  /* Filled button: the ring sits one pixel further out than on links. */
   .btn-primary:focus-visible {
     outline-offset: 3px;
   }
@@ -715,6 +710,7 @@ export const cardStyles: CSSResultGroup = css`
      inside instead. */
   .tab:focus-visible {
     outline-offset: -2px;
+    border-radius: 6px;
   }
 
   /* Read by screen readers, not drawn: the words behind a visual
