@@ -302,6 +302,17 @@ describe("editor", () => {
     expect(form.schema[0]!.selector!.entity!.include_entities).toEqual(["sensor.nb_a"]);
   });
 
+  // The form marks a sensor it doesn't offer as unknown.
+  it("shows a picked docks sensor as the station it stands for", async () => {
+    const h = hass({ "sensor.nb_a": ["3", FULL], "sensor.nb_a_docks": ["7", { capacity: 10 }] });
+    h.entities = { "sensor.nb_a": bikes, "sensor.nb_a_docks": docks };
+    const editor = await mountEditor(["sensor.nb_a_docks", "sensor.nb_a"], h);
+    const form = editor.shadowRoot!.querySelector("ha-form") as unknown as {
+      data: { entities: string[] };
+    };
+    expect(form.data.entities).toEqual(["sensor.nb_a"]);
+  });
+
   it("labels a field in Home Assistant's words, then in the card's own", async () => {
     const h = hass({ "sensor.nb_a": ["3", FULL] });
     h.localize = (key) => (key.endsWith(".generic.entities") ? "Entities" : "");

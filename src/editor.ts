@@ -9,7 +9,7 @@ import type {
 } from "./types";
 import { editorStyles } from "./editor-styles";
 import { et } from "./localize/localize";
-import { findNextbikeEntities, normaliseConfig } from "./utils";
+import { findNextbikeEntities, normaliseConfig, stationSensors } from "./utils";
 
 /** `bubbles: true` + `composed: true` are required so the event
  *  crosses our shadow boundary and reaches the dashboard's
@@ -123,14 +123,13 @@ export class NextbikeAustriaCardEditor extends LitElement {
   /** Translate the saved-config shape to ha-form's input shape.
    *  ha-form's entity selector with `multiple: true` reads/emits a
    *  flat string[]; the storage shape carries `Array<{entity}>` for
-   *  backwards compat with dashboards predating ha-form. */
+   *  backwards compat with dashboards predating ha-form. A picked docks
+   *  or e-bikes sensor appears as its station's bikes sensor, the one the
+   *  form offers; any other would be marked as unknown. */
   private _formData(): Record<string, unknown> {
-    const entities = (this._config.entities ?? [])
-      .map((s) => s.entity)
-      .filter((e): e is string => typeof e === "string" && e.length > 0);
     return {
       ...this._config,
-      entities,
+      entities: stationSensors(this.hass, this._config.entities),
     };
   }
 

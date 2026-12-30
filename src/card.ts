@@ -34,7 +34,7 @@ import {
   rackInputs,
   rackLayout,
   stationMapUrl,
-  stationSensor,
+  stationSensors,
   stripeEdge,
   systemAccent,
   systemLabel,
@@ -203,7 +203,7 @@ export class NextbikeAustriaCard extends LitElement {
       return this._resolvedEntitiesMemo;
     }
     // A picked docks or e-bikes sensor stands for its station.
-    const picked = [...new Set(this._config.entities.map((s) => stationSensor(hass, s.entity)))]
+    const picked = stationSensors(hass, this._config.entities)
       .filter((entity) => hass?.states[entity])
       .map((entity) => ({ entity }));
     let result: NextbikeStationEntry[];

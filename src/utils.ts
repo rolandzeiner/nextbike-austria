@@ -92,6 +92,14 @@ export function stationSensor(hass: HomeAssistant | undefined, entityId: string)
   return bikes?.[0] ?? entityId;
 }
 
+/** The picked stations, each once, by its bikes sensor. */
+export function stationSensors(
+  hass: HomeAssistant | undefined,
+  entries: NextbikeStationEntry[],
+): string[] {
+  return [...new Set(entries.map((s) => stationSensor(hass, s.entity)))];
+}
+
 function normaliseStationEntry(raw: unknown): NextbikeStationEntry | null {
   if (typeof raw === "string") {
     return raw.includes(".") ? { entity: raw } : null;
