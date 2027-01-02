@@ -48,13 +48,17 @@ async def _websocket_card_version(
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     """Set up the Nextbike Austria component (domain-level init).
 
-    Card registration runs once per HA process, not per config entry, and
-    waits for ``EVENT_HOMEASSISTANT_STARTED`` while HA is starting up.
+    Card registration runs once per HA process, not per config entry. The
+    bundle is served at once; the resource waits for
+    ``EVENT_HOMEASSISTANT_STARTED`` while HA is starting up.
     """
     hass.data.setdefault(DOMAIN, {})
 
     async_register_command(hass, _websocket_card_version)
     registration = JSModuleRegistration(hass)
+    # Right away: HA's web server answers before the started event, and the
+    # resource of the last run already sends every dashboard to the bundle.
+    await registration.async_register_path()
 
     async def _register_card(_event: Event | None = None) -> None:
         await registration.async_register()
